@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="fab-menu-title fab-menu-desc" lang="en">
+  <title id="fab-menu-title">FAB Menu</title>
+  <desc id="fab-menu-desc">Floating action buttons for Craft CMS. Plugin icon by ContentReactor GmbH.</desc>
+  <metadata>
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <rdf:Description rdf:about="">
+        <dc:title>FAB Menu</dc:title>
+        <dc:creator>ContentReactor GmbH</dc:creator>
+        <dc:rights>© 2026 ContentReactor GmbH. All rights reserved.</dc:rights>
+      </rdf:Description>
+    </rdf:RDF>
+  </metadata>
+  <rect width="100" height="100" rx="6" fill="#07151F"/>
+  <path fill="#E31A44" fill-rule="evenodd" d="M50 12.5L81.27 27.56L89 61.4L67.36 88.54L32.64 88.54L11 61.4L18.73 27.56ZM52 18.2L77.49 30.47L83.78 58.05L66.14 80.17L37.86 80.17L20.22 58.05L26.51 30.47Z"/>
+  <path fill="#FFFFFF" d="M47.9 58.9a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM56.4 52.9L59.4 52.9L59.4 57.4L63.9 57.4L63.9 60.4L59.4 60.4L59.4 64.9L56.4 64.9L56.4 60.4L51.9 60.4L51.9 57.4L56.4 57.4ZM33.15 58.9a4.75 4.75 0 1 0 9.5 0a4.75 4.75 0 1 0 -9.5 0ZM39.01 44.76a4.75 4.75 0 1 0 9.5 0a4.75 4.75 0 1 0 -9.5 0ZM53.15 38.9a4.75 4.75 0 1 0 9.5 0a4.75 4.75 0 1 0 -9.5 0Z"/>
+</svg>

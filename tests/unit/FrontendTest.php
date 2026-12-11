@@ -1,0 +1,359 @@
+<?php
+declare(strict_types=1);
+
+use ContentReactor\FabMenu\Events\RenderGroupEvent;
+use ContentReactor\FabMenu\Services\Frontend;
+use ContentReactor\FabMenu\Web\Assets\Front\FrontAsset;
+use yii\base\Event;
+
+/**
+ * @return array<string, mixed> What a group tells the front end script, from its markup
+ */
+function clientConfig(string $html): array
+{
+	preg_match('/data-crfab-config=(["\'])(.*?)\1/s', $html, $match);
+
+	return isset($match[2]) ? json_decode(html_entity_decode($match[2], ENT_QUOTES), true) : [];
+}
+
+function twoButtons(): array
+{
+	return [
+		['type' => 'phone', 'value' => '+43 1 234 56 78', 'label' => 'Call us'],
+		['type' => 'email', 'value' => 'hello@example.com', 'label' => 'Write to us'],
+	];
+}
+
+test('renders a group as a labelled list of buttons', function () {
+	$group = createGroup(['buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]);
+	$html = plugin()->getFrontend()->renderGroup($group);
+
+	expect($html)->toContain('id="crfab-' . $group->uid . '"')
+		->and($html)->toContain('data-crfab="' . $group->uid . '"')
+		->and($html)->toContain('role="group"')
+		->and($html)->toContain('aria-label="Contact us"')
+		->and($html)->toContain('<ul class="crfab__items" id="crfab-items-' . $group->uid . '">')
+		->and(substr_count($html, '<li class="crfab__item">'))->toBe(2)
+		->and($html)->toMatch('/<a class="crfab-button" href="tel:\+4312345678" data-crfab-type="phone">/')
+		->and($html)->toContain('<span class="crfab-button__label">Call us</span>')
+		->and($html)->toContain('href="mailto:hello@example.com"');
+});
+
+test('says where the group sits and how it looks', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup([
+		'buttons' => twoButtons(),
+		'appearance' => [
+			'position' => 'left',
+			'direction' => 'horizontal',
+			'labelMode' => 'always',
+			'animation' => 'bounce',
+			'size' => 'large',
+			'shape' => 'square',
+			'offsetX' => 10,
+			'offsetY' => 40,
+			'zIndex' => 500,
+			'backgroundColor' => '#128c7e',
+			'iconColor' => '#000000',
+			'labelBackgroundColor' => '#ffffff',
+			'labelColor' => '#111111',
+		],
+	]));
+
+	expect($html)->toContain('class="crfab crfab--left crfab--menu crfab--horizontal crfab--labels-always crfab--bounce crfab--shadow"')
+		->and($html)->toContain('--crfab-bg: #128c7e; --crfab-fg: #000000; --crfab-label-bg: #ffffff; --crfab-label-fg: #111111; --crfab-size: 68px; --crfab-radius: 0; --crfab-label-radius: 0; --crfab-x: 10px; --crfab-y: 40px; --crfab-z: 500;');
+});
+
+test('names the position in a class of the group', function (string $position) {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['position' => $position]]));
+
+	expect($html)->toContain('class="crfab crfab--' . $position . ' crfab--stack ');
+})->with(['bottom-right', 'bottom', 'bottom-left', 'right', 'left', 'top-right', 'top', 'top-left']);
+
+test('rounds the corners the way the shape says', function (string $shape, string $radius, string $labelRadius) {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['shape' => $shape]]));
+
+	expect($html)->toContain("--crfab-radius: $radius; --crfab-label-radius: $labelRadius;");
+})->with([
+	['circle', '50%', '6px'],
+	['rounded', '28%', '6px'],
+	['square', '0', '0'],
+]);
+
+test('leaves out what a group doesn’t have', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['shadow' => false]]));
+
+	expect($html)->toContain('class="crfab crfab--bottom-right crfab--stack crfab--vertical crfab--labels-hover"')
+		->and($html)->not->toContain('data-crfab-config')
+		->and($html)->not->toMatch('/<div[^>]* hidden/');
+});
+
+test('puts a menu behind a main button that says what it opens', function () {
+	$group = createGroup(['buttons' => twoButtons(), 'appearance' => ['triggerIcon' => 'headset', 'triggerLabel' => 'Contact us', 'trigger' => 'hover']]);
+	$html = plugin()->getFrontend()->renderGroup($group);
+
+	expect($html)->toContain('<button type="button" class="crfab-button crfab-trigger" aria-expanded="false" aria-controls="crfab-items-' . $group->uid . '">')
+		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__open">' . plugin()->getIcons()->getSvg('headset'))
+		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__close">' . plugin()->getIcons()->getSvg('close'))
+		->and($html)->toContain('<span class="crfab-button__label">Contact us</span>')
+		->and(clientConfig($html))->toBe(['trigger' => 'hover']);
+});
+
+test('names a group that has no label of its own', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => twoButtons()]));
+
+	expect($html)->toContain('aria-label="Quick actions"')
+		->and($html)->toContain('<span class="crfab-button__label">Quick actions</span>');
+});
+
+test('shows every button of a group that isn’t a menu, without a main button', function (array $config) {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup($config));
+
+	expect($html)->toContain('crfab--stack')
+		->and($html)->not->toContain('crfab-trigger')
+		->and(clientConfig($html))->not->toHaveKey('trigger');
+})->with([
+	'the stack layout' => [['buttons' => [
+		['type' => 'phone', 'value' => '+43 1 234'],
+		['type' => 'email', 'value' => 'hello@example.com'],
+	], 'appearance' => ['layout' => 'stack']]],
+	'a menu of one' => [['buttons' => [['type' => 'phone', 'value' => '+43 1 234']]]],
+]);
+
+test('renders links as links and page actions as buttons', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => [
+		['type' => 'url', 'value' => 'https://example.com', 'options' => ['newTab' => true]],
+		['type' => 'backToTop'],
+		['type' => 'copy', 'value' => 'SUMMER24'],
+	]]));
+
+	expect($html)->toMatch('/<a class="crfab-button" href="https:\/\/example\.com"[^>]* target="_blank"/')
+		->and($html)->toMatch('/<a class="crfab-button"[^>]* rel="noopener noreferrer"/')
+		->and($html)->toMatch('/<button type="button" class="crfab-button"[^>]* data-crfab-action="back-to-top"/')
+		->and($html)->toMatch('/<button type="button" class="crfab-button"[^>]* data-crfab-action="copy"/')
+		->and($html)->toContain('data-crfab-value="SUMMER24"')
+		->and($html)->toContain('data-crfab-feedback="Copied"');
+});
+
+test('leaves out buttons that can’t be shown', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => [
+		['type' => 'phone', 'value' => '+43 1 234', 'label' => 'Shown'],
+		['type' => 'phone', 'value' => '+43 1 235', 'label' => 'Disabled', 'enabled' => false],
+		['type' => 'url', 'value' => 'javascript:alert(1)', 'label' => 'Script'],
+		['type' => 'directions', 'value' => 'Somewhere', 'label' => 'Gone'],
+	]]));
+
+	expect(substr_count($html, 'crfab__item"'))->toBe(1)
+		->and($html)->toContain('Shown')
+		->and($html)->not->toContain('Disabled')
+		->and($html)->not->toContain('javascript:')
+		->and($html)->not->toContain('Gone');
+});
+
+test('renders nothing for a group with nothing to show', function () {
+	expect(plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => []])))->toBe('');
+});
+
+test('gives a button its own colors and icon', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => [
+		['type' => 'whatsapp', 'value' => '+43 660 1234567', 'backgroundColor' => '#128c7e', 'iconColor' => '#fafafa', 'icon' => 'heart'],
+		['type' => 'phone', 'value' => '+43 1 234'],
+	]]));
+
+	expect($html)->toContain('style="--crfab-bg: #128c7e; --crfab-fg: #fafafa;"')
+		->and($html)->toContain('<span class="crfab-button__icon">' . plugin()->getIcons()->getSvg('heart'))
+		->and(substr_count($html, 'style='))->toBe(2);
+});
+
+test('escapes what editors type', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup([
+		'appearance' => ['triggerLabel' => '"><script>alert(1)</script>'],
+		'buttons' => [
+			['type' => 'url', 'value' => 'https://example.com/?q="><script>alert(2)</script>', 'label' => '<img src=x onerror=alert(3)>'],
+			['type' => 'copy', 'value' => '"><script>alert(4)</script>', 'options' => ['feedback' => '<b>done</b>']],
+		],
+	]));
+
+	expect($html)->not->toContain('<script>')
+		->and($html)->not->toContain('<img')
+		->and($html)->not->toContain('<b>')
+		->and($html)->toContain('&lt;img src=x onerror=alert(3)&gt;');
+});
+
+test('tells the script what to wait for, and starts the group out hidden', function () {
+	plugin()->getSettings()->trackClicks = true;
+	plugin()->getSettings()->dataLayerEvent = 'cta_click';
+
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['rules' => [
+		'delay' => 5,
+		'scrollPercent' => 40,
+		'scheduled' => true,
+		'days' => [1, 3, 5],
+		'timeFrom' => '08:00',
+		'timeTo' => '16:30',
+	]]));
+
+	expect($html)->toMatch('/<div[^>]* hidden>/')
+		->and(clientConfig($html))->toBe([
+			'delay' => 5,
+			'scroll' => 40,
+			'schedule' => [
+				'days' => [1, 3, 5],
+				'from' => '08:00',
+				'to' => '16:30',
+				// The hours are the site's, wherever the visitor is
+				'timeZone' => Craft::$app->getTimeZone(),
+			],
+			'track' => 'cta_click',
+		]);
+});
+
+test('tells the script when a group stays once the visitor has scrolled far enough', function () {
+	$frontend = plugin()->getFrontend();
+	$comesAndGoes = $frontend->getClientConfig(makeGroup(['rules' => ['scrollPercent' => 40]]));
+	$stays = $frontend->getClientConfig(makeGroup(['rules' => ['scrollPercent' => 40, 'hideOnScrollBack' => false]]));
+	$noDistance = $frontend->getClientConfig(makeGroup(['rules' => ['hideOnScrollBack' => false]]));
+
+	// Going away again above the distance is what the script does when it isn't told otherwise
+	expect($comesAndGoes)->toBe(['scroll' => 40])
+		->and($stays)->toBe(['scroll' => 40, 'scrollOnce' => true])
+		->and($noDistance)->toBe([]);
+});
+
+test('marks groups for one kind of device', function (string $devices, string $class) {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['rules' => ['devices' => $devices]]));
+
+	expect($html)->toContain($class);
+})->with([
+	['desktop', 'crfab--desktop-only'],
+	['mobile', 'crfab--mobile-only'],
+]);
+
+test('renders the groups a page gets, and registers what they need', function () {
+	createGroup(['name' => 'Everywhere']);
+	createGroup(['name' => 'Contact only', 'rules' => ['uriMode' => 'include', 'uris' => 'contact']]);
+	plugin()->getSettings()->mobileBreakpoint = 900;
+
+	$view = Craft::$app->getView();
+	$home = plugin()->getFrontend()->render(context());
+	$contact = plugin()->getFrontend()->render(context('contact'));
+
+	expect(substr_count($home, 'data-crfab='))->toBe(1)
+		->and(substr_count($contact, 'data-crfab='))->toBe(2)
+		->and($view->assetBundles)->toHaveKey(FrontAsset::class)
+		->and(implode('', $view->css))->toContain('@media (max-width:899px){.crfab--desktop-only{display:none!important}}')
+		->and(implode('', $view->css))->toContain('@media (min-width:900px){.crfab--mobile-only{display:none!important}}');
+});
+
+test('registers nothing for pages without groups', function () {
+	createGroup(['rules' => ['uriMode' => 'include', 'uris' => 'contact']]);
+	$view = Craft::$app->getView();
+	$before = count($view->assetBundles);
+
+	expect(plugin()->getFrontend()->render(context('about')))->toBe('')
+		->and(count($view->assetBundles))->toBe($before)
+		->and($view->assetBundles)->not->toHaveKey(FrontAsset::class);
+});
+
+test('adds the groups to front end pages before the end of the body', function () {
+	createGroup(['buttons' => twoButtons()]);
+
+	$response = $this->get('/')->assertOk();
+	$html = $response->content;
+
+	expect(substr_count($html, 'data-crfab='))->toBe(1)
+		->and(strpos($html, 'data-crfab='))->toBeGreaterThan(strpos($html, '</main>'))
+		->and(strpos($html, 'data-crfab='))->toBeLessThan(strpos($html, '</body>'))
+		->and($html)->toMatch('/<link[^>]+css\/app\.css[^>]*>/')
+		->and($html)->toMatch('/<script[^>]+js\/app\.js[^>]* defer><\/script>/')
+		->and($html)->toContain('.crfab--desktop-only{display:none!important}');
+});
+
+test('goes by the page’s URI', function () {
+	createGroup(['rules' => ['uriMode' => 'include', 'uris' => 'blog/*']]);
+
+	$this->get('/blog/post')->assertOk()->assertSee('data-crfab=');
+	$this->get('/contact')->assertOk()->assertDontSee('data-crfab=');
+	$this->get('/')->assertOk()->assertDontSee('data-crfab=');
+});
+
+test('tells guests from logged-in visitors on the page', function () {
+	createGroup(['rules' => ['audience' => 'loggedIn']]);
+
+	$this->get('/')->assertOk()->assertDontSee('data-crfab=');
+	$this->actingAs(admin(...))->get('/')->assertOk()->assertSee('data-crfab=');
+});
+
+test('adds nothing to pages without groups', function () {
+	$html = $this->get('/')->assertOk()->content;
+
+	expect($html)->not->toContain('crfab')
+		->and($html)->not->toContain('js/app.js');
+});
+
+test('doesn’t add the groups a second time to a template that prints them itself', function () {
+	createGroup();
+
+	$html = $this->get('/manual')->assertOk()->content;
+
+	expect(substr_count($html, 'data-crfab='))->toBe(1)
+		->and(strpos($html, 'data-crfab='))->toBeGreaterThan(strpos($html, '<div id="manual">'))
+		->and(strpos($html, 'data-crfab='))->toBeLessThan(strpos($html, '</main>'));
+});
+
+test('leaves the placing to templates when told to', function () {
+	createGroup();
+	plugin()->getSettings()->autoInject = false;
+
+	$this->get('/')->assertOk()->assertDontSee('data-crfab=');
+	$this->get('/manual')->assertOk()->assertSee('data-crfab=');
+});
+
+test('leaves the styling to the site when told to', function () {
+	createGroup();
+	plugin()->getSettings()->includeCss = false;
+
+	$html = $this->get('/')->assertOk()->content;
+
+	expect($html)->toContain('data-crfab=')
+		->and($html)->not->toMatch('/<link[^>]+css\/app\.css/')
+		->and($html)->toMatch('/<script[^>]+js\/app\.js/')
+		// Which devices a group is for is a rule, not a look, so that part stays
+		->and($html)->toContain('.crfab--desktop-only{display:none!important}');
+});
+
+test('stays out of the control panel', function () {
+	createGroup();
+
+	getCp($this, 'dashboard')->assertOk()->assertDontSee('data-crfab=');
+});
+
+test('lets other plugins change a group’s markup', function () {
+	Event::on(Frontend::class, Frontend::EVENT_AFTER_RENDER_GROUP, function (RenderGroupEvent $event): void {
+		$event->html = str_replace('<div', '<div data-campaign="' . $event->group->name . '"', $event->html);
+	});
+
+	expect(plugin()->getFrontend()->renderGroup(makeGroup(['name' => 'Summer'])))->toContain('<div data-campaign="Summer" id="crfab-');
+});
+
+test('uses a project’s own template for the markup when it has one', function () {
+	// A templates folder of the test's own, as the view remembers where it found a template for the rest of the run
+	$original = Craft::getAlias('@templates');
+	$templates = Craft::$app->getPath()->getTempPath() . '/crfab-templates-' . uniqid();
+	mkdir("$templates/_fab-menu", 0o777, true);
+	file_put_contents("$templates/_fab-menu/group.twig", '<nav{{ attr(attributes) }}>{% for item in buttons %}[{{ item.label }}|{{ item.tag }}]{% endfor %}{{ trigger ? trigger.label }}</nav>');
+	Craft::setAlias('@templates', $templates);
+
+	try {
+		$html = plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact']]));
+	} finally {
+		Craft::setAlias('@templates', $original);
+		unlink("$templates/_fab-menu/group.twig");
+		rmdir("$templates/_fab-menu");
+		rmdir($templates);
+	}
+
+	expect($html)->toStartWith('<nav id="crfab-')
+		->and($html)->toContain('[Call us|a][Write to us|a]Contact</nav>')
+		// The plugin's own markup is back once the project's is out of the way
+		->and(plugin()->getFrontend()->renderGroup(makeGroup()))->toStartWith('<div id="crfab-');
+});

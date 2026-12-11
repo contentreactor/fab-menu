@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+## Usage: vscode-fix
+## Description: Type hint Craft::$app in vendor's Craft.php, for autocomplete in VS Code
+
+craft_file=vendor/craftcms/cms/src/Craft.php
+mixin_line=' * @mixin CraftTrait'
+property_line=' * @property \craft\web\Application|\craft\console\Application $app'
+
+if [ ! -f "$craft_file" ]; then
+  echo "$craft_file not found, run composer install first." >&2
+  exit 1
+fi
+
+if grep -qF -- "$property_line" "$craft_file"; then
+  echo "Craft::\$app is already type hinted."
+elif grep -qF -- "$mixin_line" "$craft_file"; then
+  sed -i 's/ \* @mixin CraftTrait/ \* @mixin CraftTrait\n \* @property \\craft\\web\\Application|\\craft\\console\\Application \$app/' "$craft_file"
+  echo "Type hinted Craft::\$app in $craft_file. Composer reinstalls Craft on updates, so run this again afterwards."
+else
+  echo "Couldn't find the @mixin CraftTrait line in $craft_file to add the type hint after." >&2
+  exit 1
+fi
+
+# Both lines have to be there: the mixin for Craft's own autocomplete, the property for Craft::$app
+for line in "$mixin_line" "$property_line"; do
+  if ! grep -qF -- "$line" "$craft_file"; then
+    echo "Missing from $craft_file:$line" >&2
+    exit 1
+  fi
+done

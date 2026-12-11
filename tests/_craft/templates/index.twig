@@ -1,0 +1,12 @@
+{% extends '_layout' %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+	<h1>FAB Menu sandbox</h1>
+	<p>The homepage of the sandbox. Groups are added before <code>&lt;/body&gt;</code>, unless a rule keeps them off this page.</p>
+	{# Enough to scroll through, for groups that wait for a scroll distance #}
+	{% for i in 1..24 %}
+		<p>Paragraph {{ i }}. The quick brown fox jumps over the lazy dog, again and again, until the page is long enough to scroll.</p>
+	{% endfor %}
+{% endblock %}

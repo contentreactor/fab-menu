@@ -1,0 +1,28 @@
+#!/bin/bash
+
+## Description: Install Craft and the plugin in the sandbox, with a few groups to look at
+## Usage: setup
+## Example: "ddev setup"
+
+set -e
+
+craft="php tests/_craft/craft"
+
+if ! $craft install/check > /dev/null 2>&1; then
+	$craft install/craft \
+		--interactive=0 \
+		--username=admin \
+		--password=password \
+		--email=admin@example.com \
+		--site-name="FAB Menu Sandbox" \
+		--site-url='$PRIMARY_SITE_URL' \
+		--language=en-US
+fi
+
+# On Pro, so there is nothing the sandbox cannot show. The seed switches a sandbox that was set up before the editions.
+$craft plugin/install fab-menu pro --interactive=0 || true
+php tests/_craft/seed.php
+
+echo
+echo "Sandbox:       $PRIMARY_SITE_URL"
+echo "Control panel: $PRIMARY_SITE_URL/admin (admin / password)"

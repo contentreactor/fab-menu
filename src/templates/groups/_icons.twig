@@ -1,0 +1,26 @@
+{#
+	A grid of icons to pick one from.
+
+	@var name string The name of the input
+	@var value string The handle of the picked icon
+	@var defaultIcon string|null The handle of the icon a blank value stands for, which adds a "Default" option
+#}
+{% set icons = craft.app.plugins.getPlugin('fab-menu').icons %}
+{% set defaultIcon = defaultIcon ?? null %}
+
+<div class="crfab-icons" role="radiogroup"{% if labelledBy ?? false %} aria-labelledby="{{ labelledBy }}"{% endif %}>
+	{% if defaultIcon is not null %}
+		<label class="crfab-icons__option crfab-icons__option--default" title="{{ 'The action’s own icon'|t('fab-menu') }}">
+			{{ input('radio', name, '', {checked: value == '', class: 'visually-hidden'}) }}
+			<span class="crfab-icons__icon" data-crfab-default-icon>{{ icons.getSvg(defaultIcon)|raw }}</span>
+			<span class="crfab-icons__name">{{ 'Default'|t('fab-menu') }}</span>
+		</label>
+	{% endif %}
+	{% for handle in icons.getHandles() %}
+		<label class="crfab-icons__option" title="{{ icons.getLabel(handle) }}">
+			{{ input('radio', name, handle, {checked: value == handle, class: 'visually-hidden'}) }}
+			<span class="crfab-icons__icon">{{ icons.getSvg(handle)|raw }}</span>
+			<span class="visually-hidden">{{ icons.getLabel(handle) }}</span>
+		</label>
+	{% endfor %}
+</div>

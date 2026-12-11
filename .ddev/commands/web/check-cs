@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+## Usage: check-cs [args]
+## Description: Run PHP CS Fixer' check-cs inside the DDEV container
+
+./vendor/bin/php-cs-fixer check --diff --ansi --using-cache=no "$@"

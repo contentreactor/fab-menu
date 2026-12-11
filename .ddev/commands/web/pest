@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+
+## Usage: pest [--coverage[=<format>]] [args]
+## Description: Run Pest tests inside the DDEV container, with --coverage turning Xdebug on for the run
+
+set -uo pipefail
+
+# Coverage needs Xdebug, which is only turned on for runs asking for it, as it slows every test down
+coverage=false
+for arg in "$@"; do
+	case "$arg" in
+		--coverage*|--type-coverage*|--min=*) coverage=true; break ;;
+	esac
+done
+
+xdebug_was_off=false
+restore_xdebug() {
+	if [ "$xdebug_was_off" = true ]; then
+		disable_xdebug > /dev/null 2>&1
+	fi
+}
+
+if [ "$coverage" = true ]; then
+	if ! php -r 'exit(extension_loaded("xdebug") ? 0 : 1);' 2> /dev/null; then
+		xdebug_was_off=true
+		enable_xdebug > /dev/null 2>&1
+	fi
+	# Only Xdebug's coverage mode, so it doesn't also wait for a step debugger on every test
+	export XDEBUG_MODE=coverage
+	# `ddev xdebug` is left as it was found
+	trap restore_xdebug EXIT
+fi
+
+./vendor/bin/pest "$@"

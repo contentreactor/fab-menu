@@ -1,0 +1,79 @@
+{
+	"name": "contentreactor/fab-menu",
+	"description": "One tap to call, chat or share.",
+	"type": "craft-plugin",
+	"license": "proprietary",
+	"keywords": [
+		"craft",
+		"cms",
+		"craftcms",
+		"craft-plugin",
+		"fab",
+		"fab menu",
+		"floating button",
+		"floating action button",
+		"call to action",
+		"whatsapp",
+		"click to call",
+		"contentreactor"
+	],
+	"support": {
+		"email": "support@contentreactor.com",
+		"docs": "https://github.com/contentreactor/fab-menu",
+		"issues": "https://github.com/contentreactor/fab-menu/issues",
+		"source": "https://github.com/contentreactor/fab-menu"
+	},
+	"authors": [
+		{
+			"name": "ContentReactor",
+			"homepage": "https://www.contentreactor.com/"
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"require": {
+		"php": ">=8.2",
+		"craftcms/cms": "^5.8"
+	},
+	"require-dev": {
+		"craftcms/phpstan": "dev-main",
+		"developion/coding-standards": "^1.1",
+		"friendsofphp/php-cs-fixer": "^3.95",
+		"markhuot/craft-pest-core": "^3.2",
+		"phpstan/phpstan": "^2.2"
+	},
+	"autoload": {
+		"psr-4": {
+			"ContentReactor\\FabMenu\\": "src/",
+			"ContentReactor\\FabMenu\\Web\\Assets\\": "public/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"ContentReactor\\FabMenu\\Tests\\": "tests/"
+		}
+	},
+	"extra": {
+		"handle": "fab-menu",
+		"name": "FAB Menu",
+		"class": "ContentReactor\\FabMenu\\Plugin",
+		"developer": "ContentReactor",
+		"developerUrl": "https://www.contentreactor.com/",
+		"documentationUrl": "https://github.com/contentreactor/fab-menu",
+		"changelogUrl": "https://raw.githubusercontent.com/contentreactor/fab-menu/refs/heads/5.x/CHANGELOG.md"
+	},
+	"scripts": {
+		"phpstan": "phpstan --memory-limit=2G",
+		"check-cs": "php-cs-fixer check --diff --ansi --using-cache=no",
+		"fix-cs": "php-cs-fixer fix --diff --ansi --using-cache=no",
+		"test": "pest"
+	},
+	"config": {
+		"allow-plugins": {
+			"craftcms/plugin-installer": true,
+			"yiisoft/yii2-composer": true,
+			"pestphp/pest-plugin": true
+		},
+		"sort-packages": true
+	}
+}

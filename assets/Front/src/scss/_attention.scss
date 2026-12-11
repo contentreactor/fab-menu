@@ -1,0 +1,293 @@
+// How a group asks for attention: the main button of a menu, or the buttons of a group that shows them all.
+//
+// An effect is one run, from rest and back to it. Left to itself it runs every three seconds, which is all there
+// is to it on FAB Menu Lite and on pages where the script hasn't run. A group with a design is directed by the
+// script instead: it stops the effect from running by itself (`crfab--directed`) and asks for each run
+// (`is-moving`), and the group says how long a run takes and how far it goes in two custom properties.
+//
+// An effect a project registered is keyframes of its own, which the group names in a third property. It has no
+// loop here, so the script asks for its runs on both editions.
+
+@use 'sass:map';
+@use 'sass:math';
+
+// How far an effect goes: what it does by itself, times what the group's design makes of it
+$s: 'var(--crfab-anim-strength, 1)';
+
+// One run of each effect, as the steps along the way, by how far into the run they are in percent
+$effects: (
+	'bounce': (
+		0: (
+			'transform': 'translateY(0)',
+		),
+		25: (
+			'transform': 'translateY(calc(-12px * #{$s}))',
+		),
+		50: (
+			'transform': 'translateY(0)',
+		),
+		75: (
+			'transform': 'translateY(calc(-5px * #{$s}))',
+		),
+		100: (
+			'transform': 'translateY(0)',
+		),
+	),
+	'wiggle': (
+		0: (
+			'transform': 'rotate(0)',
+		),
+		20: (
+			'transform': 'rotate(calc(-12deg * #{$s}))',
+		),
+		40: (
+			'transform': 'rotate(calc(12deg * #{$s}))',
+		),
+		60: (
+			'transform': 'rotate(calc(-12deg * #{$s}))',
+		),
+		80: (
+			'transform': 'rotate(calc(12deg * #{$s}))',
+		),
+		100: (
+			'transform': 'rotate(0)',
+		),
+	),
+	'shake': (
+		0: (
+			'transform': 'translateX(0)',
+		),
+		15: (
+			'transform': 'translateX(calc(-7px * #{$s}))',
+		),
+		30: (
+			'transform': 'translateX(calc(7px * #{$s}))',
+		),
+		45: (
+			'transform': 'translateX(calc(-5px * #{$s}))',
+		),
+		60: (
+			'transform': 'translateX(calc(5px * #{$s}))',
+		),
+		75: (
+			'transform': 'translateX(calc(-3px * #{$s}))',
+		),
+		90: (
+			'transform': 'translateX(calc(2px * #{$s}))',
+		),
+		100: (
+			'transform': 'translateX(0)',
+		),
+	),
+	// Like a bell: it turns about the middle of its top edge, for as long as it runs
+	'swing': (
+		0: (
+			'transform': 'rotate(0)',
+			'transform-origin': '50% 0',
+		),
+		20: (
+			'transform': 'rotate(calc(16deg * #{$s}))',
+			'transform-origin': '50% 0',
+		),
+		40: (
+			'transform': 'rotate(calc(-12deg * #{$s}))',
+			'transform-origin': '50% 0',
+		),
+		60: (
+			'transform': 'rotate(calc(7deg * #{$s}))',
+			'transform-origin': '50% 0',
+		),
+		80: (
+			'transform': 'rotate(calc(-4deg * #{$s}))',
+			'transform-origin': '50% 0',
+		),
+		100: (
+			'transform': 'rotate(0)',
+			'transform-origin': '50% 0',
+		),
+	),
+	'tada': (
+		0: (
+			'transform': 'scale(1) rotate(0)',
+		),
+		15: (
+			'transform': 'scale(calc(1 - 0.08 * #{$s})) rotate(calc(-4deg * #{$s}))',
+		),
+		30: (
+			'transform': 'scale(calc(1 + 0.12 * #{$s})) rotate(calc(4deg * #{$s}))',
+		),
+		45: (
+			'transform': 'scale(calc(1 + 0.12 * #{$s})) rotate(calc(-4deg * #{$s}))',
+		),
+		60: (
+			'transform': 'scale(calc(1 + 0.12 * #{$s})) rotate(calc(4deg * #{$s}))',
+		),
+		75: (
+			'transform': 'scale(calc(1 + 0.12 * #{$s})) rotate(calc(-4deg * #{$s}))',
+		),
+		100: (
+			'transform': 'scale(1) rotate(0)',
+		),
+	),
+	'heartbeat': (
+		0: (
+			'transform': 'scale(1)',
+		),
+		15: (
+			'transform': 'scale(calc(1 + 0.18 * #{$s}))',
+		),
+		30: (
+			'transform': 'scale(1)',
+		),
+		45: (
+			'transform': 'scale(calc(1 + 0.18 * #{$s}))',
+		),
+		70: (
+			'transform': 'scale(1)',
+		),
+		100: (
+			'transform': 'scale(1)',
+		),
+	),
+	// Pulled wide and let go
+	'rubberband': (
+		0: (
+			'transform': 'scale(1, 1)',
+		),
+		30: (
+			'transform': 'scale(calc(1 + 0.25 * #{$s}), calc(1 - 0.25 * #{$s}))',
+		),
+		40: (
+			'transform': 'scale(calc(1 - 0.25 * #{$s}), calc(1 + 0.25 * #{$s}))',
+		),
+		50: (
+			'transform': 'scale(calc(1 + 0.15 * #{$s}), calc(1 - 0.15 * #{$s}))',
+		),
+		65: (
+			'transform': 'scale(calc(1 - 0.05 * #{$s}), calc(1 + 0.05 * #{$s}))',
+		),
+		75: (
+			'transform': 'scale(calc(1 + 0.05 * #{$s}), calc(1 - 0.05 * #{$s}))',
+		),
+		100: (
+			'transform': 'scale(1, 1)',
+		),
+	),
+	// A ring that leaves the button. It is drawn by an element of its own, see below.
+	'pulse': (
+		0: (
+			'box-shadow': '0 0 0 0 var(--crfab-bg)',
+			'opacity': '0.5',
+		),
+		100: (
+			'box-shadow': '0 0 0 calc(16px * #{$s}) var(--crfab-bg)',
+			'opacity': '0',
+		),
+	),
+);
+
+// The share of three seconds an effect is on the move for when it runs by itself
+$share: math.div(1, 3);
+
+// @param $steps The steps of an effect
+// @param $scale What to multiply how far into the run they are by, for a run that is only part of the animation
+@mixin steps($steps, $scale: 1) {
+	@each $at, $declarations in $steps {
+		#{math.percentage(math.div(math.round($at * $scale * 1000), 100000))} {
+			@each $property, $value in $declarations {
+				#{$property}: #{$value};
+			}
+		}
+	}
+}
+
+@mixin attention {
+	// The buttons that move are the main button of a menu and the buttons of a group that shows them all, which
+	// is every button but the ones behind a main button. Those are taken out again at the end, rather than left
+	// out here with `:is()`: the minifier takes the space out of a selector like `.crfab__item .crfab-button`
+	// inside one, and with it the buttons it was meant for.
+	$buttons: '.crfab-button';
+
+	@each $name, $steps in $effects {
+		// One run
+		@keyframes crfab-#{$name} {
+			@include steps($steps);
+		}
+
+		// One run, and a rest that makes three seconds of it
+		@keyframes crfab-#{$name}-loop {
+			@include steps($steps, $share);
+
+			100% {
+				@each $property, $value in map.get($steps, 100) {
+					#{$property}: #{$value};
+				}
+			}
+		}
+	}
+
+	.crfab--pulse #{$buttons}::after {
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		content: '';
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	// By itself
+
+	@each $name, $steps in $effects {
+		@if $name == 'pulse' {
+			.crfab--pulse #{$buttons}::after {
+				animation: crfab-pulse-loop 3s ease-out infinite;
+			}
+		} @else {
+			.crfab--#{$name} #{$buttons} {
+				animation: crfab-#{$name}-loop 3s ease-in-out infinite;
+			}
+		}
+	}
+
+	// Directed: nothing by itself, and a run when the script asks for one
+
+	.crfab--directed #{$buttons} {
+		animation: none;
+
+		&::after {
+			animation: none;
+		}
+	}
+
+	// A run of an effect that was registered, by the name of its keyframes. The plugin's own, below, have theirs.
+	.crfab .crfab-button.is-moving {
+		animation: var(--crfab-anim-name, none) var(--crfab-anim-duration, 1s) ease-in-out both;
+	}
+
+	@each $name, $steps in $effects {
+		@if $name == 'pulse' {
+			.crfab--pulse .crfab-button.is-moving::after {
+				animation: crfab-pulse var(--crfab-anim-duration, 1s) ease-out both;
+				// One button after another: each takes its turn from the button, where the script wrote it
+				animation-delay: inherit;
+			}
+		} @else {
+			.crfab--#{$name} .crfab-button.is-moving {
+				animation: crfab-#{$name} var(--crfab-anim-duration, 1s) ease-in-out both;
+			}
+		}
+	}
+
+	// Not the buttons behind a main button, which has the attention already, nothing while a menu is in use, and
+	// not the button under the pointer or the keyboard, which is being attended to
+	.crfab--menu .crfab__item .crfab-button,
+	.crfab--menu.is-open .crfab-trigger,
+	.crfab .crfab-button:hover,
+	.crfab .crfab-button:focus-visible {
+		animation: none;
+
+		&::after {
+			animation: none;
+		}
+	}
+}

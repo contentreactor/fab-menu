@@ -1,0 +1,264 @@
+// FAB Menu: how the groups look on the front end.
+//
+// Everything hangs off custom properties, which the markup sets per group and, for colors, per button. A site
+// can set them too, or switch this stylesheet off in the plugin's settings and write its own.
+
+@use 'attention' as *;
+@use 'positions' as *;
+
+.crfab {
+	--crfab-bg: #1d4ed8;
+	--crfab-fg: #fff;
+	--crfab-label-bg: #111827;
+	--crfab-label-fg: #fff;
+	--crfab-size: 56px;
+	--crfab-radius: 50%;
+	--crfab-label-radius: 6px;
+	--crfab-gap: 12px;
+	--crfab-x: 24px;
+	--crfab-y: 24px;
+	--crfab-z: 99999;
+
+	position: fixed;
+	z-index: var(--crfab-z);
+	display: flex;
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+	font-family:
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		'Helvetica Neue',
+		Arial,
+		sans-serif;
+	font-size: 14px;
+	line-height: 1.2;
+	-webkit-font-smoothing: antialiased;
+	// The group lets clicks through to the page, and only its buttons take them
+	pointer-events: none;
+
+	&[hidden] {
+		display: none;
+	}
+
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+}
+
+// The list of buttons
+
+.crfab__items {
+	display: flex;
+	flex-direction: column;
+	gap: var(--crfab-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crfab__item {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	&::before,
+	&::marker {
+		content: none;
+	}
+}
+
+// A button, the main one included
+
+.crfab-button {
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--crfab-size);
+	height: var(--crfab-size);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--crfab-radius);
+	background: var(--crfab-bg);
+	color: var(--crfab-fg);
+	font: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	pointer-events: auto;
+	appearance: none;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		transform 0.18s ease,
+		box-shadow 0.18s ease,
+		filter 0.18s ease;
+
+	&:hover {
+		color: var(--crfab-fg);
+		filter: brightness(1.08);
+		transform: translateY(-2px);
+	}
+
+	&:active {
+		transform: scale(0.95);
+	}
+
+	&:focus-visible {
+		outline: 3px solid var(--crfab-bg);
+		outline-offset: 3px;
+	}
+}
+
+.crfab--shadow .crfab-button {
+	box-shadow:
+		0 6px 16px rgba(0, 0, 0, 0.2),
+		0 2px 4px rgba(0, 0, 0, 0.12);
+
+	&:hover {
+		box-shadow:
+			0 10px 22px rgba(0, 0, 0, 0.22),
+			0 3px 6px rgba(0, 0, 0, 0.14);
+	}
+}
+
+.crfab-button__icon {
+	display: flex;
+	width: calc(var(--crfab-size) * 0.43);
+	height: calc(var(--crfab-size) * 0.43);
+
+	svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+}
+
+// Labels. They are the buttons' names for assistive technology, so they are only ever hidden from the eye:
+// `visibility` or `display` would take the name away with them.
+
+.crfab-button__label {
+	position: absolute;
+	top: 50%;
+	z-index: 1;
+	max-width: min(60vw, 320px);
+	padding: 7px 11px;
+	overflow: hidden;
+	border-radius: var(--crfab-label-radius);
+	background: var(--crfab-label-bg);
+	color: var(--crfab-label-fg);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.2;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(-50%);
+	transition: opacity 0.15s ease;
+}
+
+.crfab--labels-always .crfab-button__label,
+.crfab--labels-hover .crfab-button:hover .crfab-button__label,
+.crfab--labels-hover .crfab-button:focus-visible .crfab-button__label,
+.crfab-button.is-confirmed .crfab-button__label {
+	opacity: 1;
+}
+
+.crfab--labels-never .crfab-button:not(.is-confirmed) .crfab-button__label {
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	clip-path: inset(50%);
+}
+
+// Menus: the buttons sit behind the main one until it's pressed. They are taken out of the flow, so the group
+// is as large as its main button and nothing invisible is in the way of the page.
+
+.crfab--menu .crfab__items {
+	position: absolute;
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity 0.18s ease,
+		visibility 0s linear 0.18s;
+}
+
+.crfab--menu .crfab__item {
+	opacity: 0;
+	transform: scale(0.8);
+	transition:
+		opacity 0.18s ease,
+		transform 0.18s ease;
+}
+
+// Where a group sits, which way its buttons run, and what follows from the two: the side its labels are on and
+// the way its menu opens
+@include positions;
+
+// Open, either by the script or, on pages where it hasn't run, by focusing the main button
+.crfab--menu.is-open,
+.crfab--menu:not(.crfab--js):focus-within {
+	.crfab__items {
+		visibility: visible;
+		opacity: 1;
+		transition-delay: 0s;
+	}
+
+	.crfab__item {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+// The main button swaps its icon for a cross while the menu is open
+.crfab-trigger .crfab-button__icon {
+	transition:
+		opacity 0.18s ease,
+		transform 0.18s ease;
+}
+
+.crfab-trigger__close {
+	position: absolute;
+	opacity: 0;
+	transform: rotate(-90deg) scale(0.6);
+}
+
+.crfab--menu.is-open {
+	.crfab-trigger__open {
+		opacity: 0;
+		transform: rotate(90deg) scale(0.6);
+	}
+
+	.crfab-trigger__close {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+// Asking for attention
+@include attention;
+
+@media (prefers-reduced-motion: reduce) {
+	.crfab,
+	.crfab * {
+		animation: none !important;
+		transition: none !important;
+	}
+
+	.crfab *::after {
+		animation: none !important;
+	}
+}
+
+@media print {
+	.crfab {
+		display: none !important;
+	}
+}

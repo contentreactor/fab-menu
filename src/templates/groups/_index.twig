@@ -1,0 +1,65 @@
+{% extends '_layouts/cp' %}
+
+{# @var tableData array #}
+{# @var isMultiSite bool #}
+{# @var held bool Whether the plugin's edition leaves some of the groups off the site #}
+{# @var canCreate bool Whether the plugin's edition has room for another group #}
+{# @var notice string|null What the Lite edition has to say once it has no room for more #}
+
+{% set title = 'FAB Menu'|t('fab-menu') %}
+{% set selectedSubnavItem = 'groups' %}
+
+{% do view.registerAssetBundle('craft\\web\\assets\\admintable\\AdminTableAsset') %}
+
+{% block actionButton %}
+	{% if canCreate %}
+		<a href="{{ url('fab-menu/groups/new') }}" class="btn submit add icon">{{ 'New group'|t('fab-menu') }}</a>
+	{% endif %}
+{% endblock %}
+
+{% block content %}
+	{# The table takes the place of its element, so what the stylesheet goes by is on an element around it #}
+	<div class="crfab-groups{{ held ? ' crfab-groups--held' }}">
+		<div id="crfab-groups"></div>
+	</div>
+
+	{# Under the list rather than over it: Craft pulls its tables up to the top of the pane they are in #}
+	{% if notice %}
+		<p id="crfab-edition" class="notice has-icon mt-xl">
+			<span class="icon" aria-hidden="true"></span>
+			<span class="visually-hidden">{{ 'Tip:'|t('app') }} </span>
+			<span>{{ notice }}</span>
+		</p>
+	{% endif %}
+{% endblock %}
+
+{% set columns = [
+	{name: '__slot:title', title: 'Name'|t('fab-menu')},
+] %}
+{# Whether a group is on the site, and why not, where the edition leaves some of them off #}
+{% if held %}
+	{% set columns = columns|merge([{name: 'place', title: 'Status'|t('app')}]) %}
+{% endif %}
+{% set columns = columns|merge([
+	{name: 'buttons', title: 'Buttons'|t('fab-menu')},
+	{name: 'position', title: 'Position'|t('fab-menu')},
+]) %}
+{% if isMultiSite %}
+	{% set columns = columns|merge([{name: 'site', title: 'Site'|t('fab-menu')}]) %}
+{% endif %}
+
+{% js %}
+	new Craft.VueAdminTable({
+		columns: {{ columns|json_encode|raw }},
+		container: '#crfab-groups',
+		deleteAction: 'fab-menu/groups/delete',
+		deleteConfirmationMessage: {{ 'Are you sure you want to delete “{name}” and its buttons?'|t('fab-menu')|json_encode|raw }},
+		deleteSuccessMessage: {{ 'Group deleted.'|t('fab-menu')|json_encode|raw }},
+		deleteFailMessage: {{ 'Couldn’t delete the group.'|t('fab-menu')|json_encode|raw }},
+		emptyMessage: {{ 'No groups yet. Create one to put buttons on the site.'|t('fab-menu')|json_encode|raw }},
+		reorderAction: 'fab-menu/groups/reorder',
+		reorderSuccessMessage: {{ 'Groups reordered.'|t('fab-menu')|json_encode|raw }},
+		reorderFailMessage: {{ 'Couldn’t reorder the groups.'|t('fab-menu')|json_encode|raw }},
+		tableData: {{ tableData|json_encode|raw }},
+	});
+{% endjs %}

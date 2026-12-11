@@ -1,0 +1,168 @@
+{#
+	The fields of one button on the group edit screen.
+
+	@var button \ContentReactor\FabMenu\Models\Button
+	@var key string What tells the button's fields apart from the other buttons': its ID, or a made-up key for a new one
+	@var expanded bool Whether the fields are showing
+#}
+{% import '_includes/forms' as forms %}
+
+{% set plugin = craft.app.plugins.getPlugin('fab-menu') %}
+{% set action = button.getAction() %}
+{% set expanded = (expanded ?? false) or button.hasErrors() %}
+{% set valueField = action ? action.valueField() : null %}
+
+{% set actionOptions = [] %}
+{% for category, actions in plugin.actions.getActionsByCategory() %}
+	{% set actionOptions = actionOptions|merge([{optgroup: category}]) %}
+	{% for handle, categoryAction in actions %}
+		{% set actionOptions = actionOptions|merge([{label: categoryAction.name(), value: handle}]) %}
+	{% endfor %}
+{% endfor %}
+{% if not action %}
+	{# The action of a button whose plugin or module is gone, kept so saving doesn't quietly turn it into another #}
+	{% set actionOptions = actionOptions|merge([{label: button.type, value: button.type}]) %}
+{% endif %}
+
+<div class="crfab-card{{ expanded ? '' : ' is-collapsed' }}{{ button.hasErrors() ? ' has-errors' : '' }}" data-key="{{ key }}">
+	{% namespace "buttons[#{key}]" %}
+		{{ button.id ? hiddenInput('id', button.id) }}
+
+		<div class="crfab-card__header">
+			<button type="button" class="crfab-card__move move icon" title="{{ 'Reorder'|t('app') }}" aria-label="{{ 'Reorder'|t('app') }}"></button>
+			<span class="crfab-card__icon" data-crfab-card-icon>{{ plugin.icons.getSvg(button.getIconHandle())|raw }}</span>
+			<button type="button" class="crfab-card__summary" aria-expanded="{{ expanded ? 'true' : 'false' }}">
+				<span class="crfab-card__title" data-crfab-card-title data-fallback="{{ action ? action.name() : button.type }}">{{ button.getDisplayLabel() ?: button.type }}</span>
+				<span class="crfab-card__meta light">{{ action ? action.name() : 'Missing action'|t('fab-menu') }}</span>
+			</button>
+			{{ forms.lightswitch({
+				id: 'enabled',
+				name: 'enabled',
+				on: button.enabled,
+				small: true,
+				label: 'Enabled'|t('fab-menu'),
+				labelId: 'enabled-label',
+			}) }}
+			<button type="button" class="crfab-card__delete delete icon" title="{{ 'Delete'|t('app') }}" aria-label="{{ 'Delete'|t('app') }}"></button>
+		</div>
+
+		<div class="crfab-card__body">
+			{% if not action %}
+				<p class="warning with-icon">{{ 'Nothing provides the “{type}” action any more, so this button isn’t shown. Pick another action, or bring back what provided it.'|t('fab-menu', {type: button.type}) }}</p>
+			{% endif %}
+
+			<div class="flex-fields">
+				{{ forms.selectField({
+					label: 'Action'|t('fab-menu'),
+					id: 'type',
+					name: 'type',
+					options: actionOptions,
+					value: button.type,
+					errors: button.getErrors('type'),
+					fieldClass: 'width-50',
+					inputAttributes: {data: {'crfab-type': true}},
+				}) }}
+
+				{{ forms.textField({
+					label: 'Label'|t('fab-menu'),
+					id: 'label',
+					name: 'label',
+					value: button.label,
+					placeholder: action ? action.name() : '',
+					maxlength: 100,
+					errors: button.getErrors('label'),
+					fieldClass: 'width-50',
+					inputAttributes: {data: {'crfab-label': true}},
+				}) }}
+
+				{% if valueField %}
+					{{ forms.textField({
+						label: valueField.label,
+						instructions: valueField.instructions ?? null,
+						id: 'value',
+						name: 'value',
+						type: valueField.type ?? 'text',
+						value: button.value,
+						placeholder: valueField.placeholder ?? null,
+						required: valueField.required ?? true,
+						errors: button.getErrors('value'),
+						fieldClass: 'width-100',
+					}) }}
+				{% endif %}
+
+				{% for field in (action ? action.optionFields() : []) %}
+					{% set optionName = "options[#{button.type}][#{field.name}]" %}
+					{% set optionId = "option-#{field.name}" %}
+					{% if field.type == 'lightswitch' %}
+						{{ forms.lightswitchField({
+							label: field.label,
+							instructions: field.instructions ?? null,
+							id: optionId,
+							name: optionName,
+							on: button.getOption(field.name),
+							fieldClass: 'width-100',
+						}) }}
+					{% elseif field.type == 'textarea' %}
+						{{ forms.textareaField({
+							label: field.label,
+							instructions: field.instructions ?? null,
+							id: optionId,
+							name: optionName,
+							value: button.getOption(field.name),
+							placeholder: field.placeholder ?? null,
+							rows: 3,
+							fieldClass: 'width-100',
+						}) }}
+					{% else %}
+						{{ forms.textField({
+							label: field.label,
+							instructions: field.instructions ?? null,
+							id: optionId,
+							name: optionName,
+							value: button.getOption(field.name),
+							placeholder: field.placeholder ?? null,
+							fieldClass: 'width-100',
+						}) }}
+					{% endif %}
+				{% endfor %}
+
+				{% set iconInput %}
+					{% include 'fab-menu/groups/_icons' with {
+						name: 'icon',
+						value: button.icon,
+						defaultIcon: action ? action.icon() : 'link',
+						labelledBy: 'icon-label',
+					} only %}
+				{% endset %}
+				{{ forms.field({
+					label: 'Icon'|t('fab-menu'),
+					id: 'icon',
+					labelId: 'icon-label',
+					errors: button.getErrors('icon'),
+					fieldClass: 'width-100',
+					fieldset: true,
+				}, iconInput) }}
+
+				{{ forms.colorField({
+					label: 'Button color'|t('fab-menu'),
+					instructions: 'Blank for the group’s color.'|t('fab-menu'),
+					id: 'backgroundColor',
+					name: 'backgroundColor',
+					value: button.backgroundColor,
+					errors: button.getErrors('backgroundColor'),
+					fieldClass: 'width-50',
+				}) }}
+
+				{{ forms.colorField({
+					label: 'Icon color'|t('fab-menu'),
+					instructions: 'Blank for the group’s color.'|t('fab-menu'),
+					id: 'iconColor',
+					name: 'iconColor',
+					value: button.iconColor,
+					errors: button.getErrors('iconColor'),
+					fieldClass: 'width-50',
+				}) }}
+			</div>
+		</div>
+	{% endnamespace %}
+</div>

@@ -1,0 +1,103 @@
+{#
+	Settings → Plugins → FAB Menu.
+
+	@var plugin \ContentReactor\FabMenu\Plugin
+	@var settings \ContentReactor\FabMenu\Models\Settings
+	@var overrides string[] The settings the project's config file sets
+#}
+{% import '_includes/forms' as forms %}
+
+{% macro overridden(setting, overrides) -%}
+	{{- setting in overrides ? 'This is set by the `{setting}` setting in `config/fab-menu.php`.'|t('fab-menu', {setting: setting}) : null -}}
+{%- endmacro %}
+
+{{ forms.lightswitchField({
+	first: true,
+	label: settings.getAttributeLabel('autoInject'),
+	instructions: 'Adds the groups before `</body>` on every front end page. Turn it off to place them yourself, with `{{ craft.fabMenu.render() }}`.'|t('fab-menu'),
+	id: 'autoInject',
+	name: 'autoInject',
+	on: settings.autoInject,
+	disabled: 'autoInject' in overrides,
+	warning: _self.overridden('autoInject', overrides),
+	errors: settings.getErrors('autoInject'),
+}) }}
+
+{{ forms.lightswitchField({
+	label: settings.getAttributeLabel('includeCss'),
+	instructions: 'Turn it off to style the buttons with the site’s own CSS.'|t('fab-menu'),
+	id: 'includeCss',
+	name: 'includeCss',
+	on: settings.includeCss,
+	disabled: 'includeCss' in overrides,
+	warning: _self.overridden('includeCss', overrides),
+	errors: settings.getErrors('includeCss'),
+}) }}
+
+{{ forms.textField({
+	label: settings.getAttributeLabel('mobileBreakpoint'),
+	instructions: 'The screen width from which a device counts as desktop, for groups shown on mobile or desktop only.'|t('fab-menu'),
+	id: 'mobileBreakpoint',
+	name: 'mobileBreakpoint',
+	type: 'number',
+	min: 320,
+	max: 2560,
+	size: 6,
+	unit: 'px',
+	value: settings.mobileBreakpoint,
+	disabled: 'mobileBreakpoint' in overrides,
+	warning: _self.overridden('mobileBreakpoint', overrides),
+	errors: settings.getErrors('mobileBreakpoint'),
+}) }}
+
+<hr>
+
+{# Pushing clicks to the data layer comes with Pro. Lite shows where it would be switched on, and keeps what is stored. #}
+{% set isPro = plugin.isPro() %}
+
+{{ forms.lightswitchField({
+	label: settings.getAttributeLabel('trackClicks'),
+	instructions: 'Pushes an event to `window.dataLayer` for every click, for Google Tag Manager and the like. A `crfab:click` DOM event is dispatched either way.'|t('fab-menu'),
+	id: 'trackClicks',
+	name: 'trackClicks',
+	on: isPro and settings.trackClicks,
+	toggle: 'tracking',
+	disabled: not isPro or 'trackClicks' in overrides,
+	tip: isPro ? null : 'Pushing clicks to the data layer comes with FAB Menu Pro.'|t('fab-menu'),
+	warning: isPro ? _self.overridden('trackClicks', overrides) : null,
+	errors: settings.getErrors('trackClicks'),
+}) }}
+
+{% if not isPro and 'trackClicks' not in overrides %}
+	{{ hiddenInput('trackClicks', settings.trackClicks ? '1' : '') }}
+{% endif %}
+
+<div id="tracking"{% if not (isPro and settings.trackClicks) %} class="hidden"{% endif %}>
+	{{ forms.textField({
+		label: settings.getAttributeLabel('dataLayerEvent'),
+		instructions: 'The name the event is pushed under.'|t('fab-menu'),
+		id: 'dataLayerEvent',
+		name: 'dataLayerEvent',
+		value: settings.dataLayerEvent,
+		class: 'code',
+		disabled: 'dataLayerEvent' in overrides,
+		warning: _self.overridden('dataLayerEvent', overrides),
+		errors: settings.getErrors('dataLayerEvent'),
+	}) }}
+</div>
+
+<hr>
+
+{{ forms.autosuggestField({
+	label: settings.getAttributeLabel('iconsPath'),
+	instructions: 'A folder of SVG files to add to the icons buttons can wear, like `@root/icons`. Each file is an icon, named after the file. Draw them with `currentColor` and buttons color them like the others. One with the name of an icon the plugin comes with takes its place.'|t('fab-menu'),
+	id: 'iconsPath',
+	name: 'iconsPath',
+	value: settings.iconsPath,
+	class: 'code',
+	suggestEnvVars: true,
+	suggestAliases: true,
+	disabled: 'iconsPath' in overrides,
+	warning: _self.overridden('iconsPath', overrides),
+	errors: settings.getErrors('iconsPath'),
+}) }}

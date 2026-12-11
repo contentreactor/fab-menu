@@ -1,0 +1,227 @@
+<?php
+declare(strict_types=1);
+
+namespace ContentReactor\FabMenu\Models;
+
+use ContentReactor\FabMenu\Actions\ActionInterface;
+use ContentReactor\FabMenu\Helpers\Color;
+use ContentReactor\FabMenu\Plugin;
+use Craft;
+use craft\base\Model;
+use craft\validators\ColorValidator;
+
+/**
+ * One button of a group: what it does, what it says and how it looks.
+ */
+class Button extends Model
+{
+	public ?int $id = null;
+	public ?string $uid = null;
+	public ?int $groupId = null;
+	public bool $enabled = true;
+
+	/** The handle of the button's action, e.g. `phone` */
+	public string $type = 'url';
+
+	/** What the action works with: a URL, a phone number, an email address */
+	public string $value = '';
+	public string $label = '';
+
+	/** The handle of the button's icon. Blank for the action's own. */
+	public string $icon = '';
+
+	/** Blank for the group's button color */
+	public string $backgroundColor = '';
+
+	/** Blank for the group's icon color */
+	public string $iconColor = '';
+
+	/** @var array<string, mixed> The options of the button's action, by name */
+	public array $options = [];
+	public ?int $sortOrder = null;
+
+	/**
+	 * @return ActionInterface|null The button's action, or `null` when nothing registers it any more
+	 */
+	public function getAction(): ?ActionInterface
+	{
+		return Plugin::getInstance()->getActions()->getAction($this->type);
+	}
+
+	/**
+	 * @return mixed An option of the button's action, or its default when the button doesn't set it
+	 */
+	public function getOption(string $name): mixed
+	{
+		if (array_key_exists($name, $this->options)) {
+			return $this->options[$name];
+		}
+
+		foreach ($this->getAction()?->optionFields() ?? [] as $field) {
+			if ($field['name'] === $name) {
+				return $field['default'] ?? null;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @return string|null What the button links to, or `null` for buttons the front end script acts on
+	 */
+	public function getUrl(): ?string
+	{
+		return $this->getAction()?->url($this);
+	}
+
+	/**
+	 * @return string The handle of the icon the button is drawn with
+	 */
+	public function getIconHandle(): string
+	{
+		$icons = Plugin::getInstance()->getIcons();
+
+		if ($this->icon !== '' && $icons->hasIcon($this->icon)) {
+			return $this->icon;
+		}
+
+		return $this->getAction()?->icon() ?? 'link';
+	}
+
+	/**
+	 * @return string The label, or the name of the action for buttons without one, so they are never nameless
+	 */
+	public function getDisplayLabel(): string
+	{
+		return $this->label !== '' ? $this->label : ($this->getAction()?->name() ?? '');
+	}
+
+	/**
+	 * @return bool Whether the button can be shown: it's enabled, its action exists, and it has something to do
+	 */
+	public function isRenderable(): bool
+	{
+		$action = $this->getAction();
+
+		if (!$this->enabled || $action === null) {
+			return false;
+		}
+
+		// Links need somewhere to go, which a blank value or an unresolved reference tag leaves them without
+		return $action->url($this) !== null || isset($action->attributes($this)['data-crfab-action']);
+	}
+
+	/**
+	 * Assigns what the edit screen posts for the button. Options arrive under the handle of the action they
+	 * belong to, and only the ones of the button's own action are kept: a button that was just given another
+	 * action comes with the options of the one it had, and starts out with the defaults of the new one.
+	 *
+	 * @param array<string, mixed> $values
+	 */
+	public function populate(array $values): void
+	{
+		$options = $values['options'] ?? [];
+		unset($values['options'], $values['id'], $values['uid'], $values['groupId'], $values['sortOrder']);
+
+		foreach (['type', 'value', 'label', 'icon', 'backgroundColor', 'iconColor'] as $name) {
+			if (isset($values[$name]) && !is_scalar($values[$name])) {
+				unset($values[$name]);
+			}
+		}
+
+		// The control panel's color fields post `1d4ed8` for `#1d4ed8`
+		foreach (['backgroundColor', 'iconColor'] as $color) {
+			if (isset($values[$color])) {
+				$values[$color] = Color::normalize($values[$color]);
+			}
+		}
+
+		$this->setAttributes($values);
+
+		$posted = is_array($options) ? ($options[$this->type] ?? null) : null;
+		$this->options = [];
+
+		if (!is_array($posted)) {
+			return;
+		}
+
+		foreach ($this->getAction()?->optionFields() ?? [] as $field) {
+			$value = $posted[$field['name']] ?? null;
+
+			$this->options[$field['name']] = match ($field['type']) {
+				'lightswitch' => (bool)$value,
+				default => is_scalar($value) ? trim((string)$value) : '',
+			};
+		}
+	}
+
+	/**
+	 * @return array<string, mixed> What is stored in the button's settings column
+	 */
+	public function getSettings(): array
+	{
+		return [
+			'backgroundColor' => $this->backgroundColor,
+			'iconColor' => $this->iconColor,
+			'options' => $this->options,
+		];
+	}
+
+	/**
+	 * @return array<mixed>
+	 */
+	protected function defineRules(): array
+	{
+		return [
+			[['value', 'label'], 'trim'],
+			[['type'], 'required'],
+			[['type'], 'validateType'],
+			[['value'], 'string', 'max' => 2_000],
+			[['label'], 'string', 'max' => 100],
+			[['icon'], 'validateIcon'],
+			[['backgroundColor', 'iconColor'], ColorValidator::class],
+			[['enabled'], 'boolean'],
+			// The action has the last word on the value and its own options
+			[['value'], 'validateValue', 'skipOnEmpty' => false],
+		];
+	}
+
+	public function validateType(string $attribute): void
+	{
+		if ($this->getAction() === null) {
+			$this->addError($attribute, Craft::t(Plugin::HANDLE, '{value} is not an action.', [
+				'value' => $this->type,
+			]));
+		}
+	}
+
+	public function validateIcon(string $attribute): void
+	{
+		if ($this->icon !== '' && !Plugin::getInstance()->getIcons()->hasIcon($this->icon)) {
+			$this->addError($attribute, Craft::t(Plugin::HANDLE, '{value} is not an icon.', [
+				'value' => $this->icon,
+			]));
+		}
+	}
+
+	public function validateValue(): void
+	{
+		$this->getAction()?->validate($this);
+	}
+
+	/**
+	 * @return array<string, string>
+	 */
+	public function attributeLabels(): array
+	{
+		return [
+			'type' => Craft::t(Plugin::HANDLE, 'Action'),
+			'value' => Craft::t(Plugin::HANDLE, 'Value'),
+			'label' => Craft::t(Plugin::HANDLE, 'Label'),
+			'icon' => Craft::t(Plugin::HANDLE, 'Icon'),
+			'backgroundColor' => Craft::t(Plugin::HANDLE, 'Button color'),
+			'iconColor' => Craft::t(Plugin::HANDLE, 'Icon color'),
+			'enabled' => Craft::t(Plugin::HANDLE, 'Enabled'),
+		];
+	}
+}

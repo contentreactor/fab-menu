@@ -1,0 +1,29 @@
+# Keep the development tooling out of the Composer archive (lighter dependency)
+/.build export-ignore
+/.build/** export-ignore
+/.ddev export-ignore
+/.ddev/** export-ignore
+/.editorconfig export-ignore
+/.gitattributes export-ignore
+/.github export-ignore
+/.github/** export-ignore
+/.gitignore export-ignore
+/.nvmrc export-ignore
+/docs export-ignore
+/docs/** export-ignore
+/.php-cs-fixer.php export-ignore
+/.prettierrc export-ignore
+/assets export-ignore
+/assets/** export-ignore
+/composer.lock export-ignore
+/gulpfile.js export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/phpstan.neon export-ignore
+/phpunit.xml.dist export-ignore
+/tests export-ignore
+/tests/** export-ignore
+/vitest.config.js export-ignore
+
+# Auto-detect text files and perform LF normalization
+* text=auto

@@ -1,0 +1,13 @@
+#!/usr/bin/env php
+<?php
+
+// Craft's console for the sandbox, e.g. `ddev craft plugin/list`.
+
+define('CRAFT_BASE_PATH', __DIR__);
+define('CRAFT_VENDOR_PATH', dirname(__DIR__, 2) . '/vendor');
+
+require CRAFT_VENDOR_PATH . '/autoload.php';
+
+/** @var craft\console\Application $app */
+$app = require CRAFT_VENDOR_PATH . '/craftcms/cms/bootstrap/console.php';
+exit($app->run());

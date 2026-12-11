@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="{{ craft.app.language }}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>{% block title %}Sandbox{% endblock %} | {{ siteName }}</title>
+	<style>
+		body { margin: 0; font: 17px/1.6 system-ui, sans-serif; color: #1f2933; background: #f8fafc; }
+		header { background: #0f172a; color: #fff; }
+		header nav, main { max-width: 720px; margin: 0 auto; padding: 16px 24px; }
+		header a { margin-right: 16px; color: #e2e8f0; }
+		main { padding-bottom: 96px; }
+		h1 { line-height: 1.2; }
+	</style>
+</head>
+<body>
+	<header>
+		<nav>
+			<a href="{{ siteUrl }}">Home</a>
+			<a href="{{ url('contact') }}">Contact</a>
+			<a href="{{ url('blog/post') }}">Blog post</a>
+			<a href="{{ url('manual') }}">Manual placement</a>
+		</nav>
+	</header>
+	<main id="top">
+		{% block content %}{% endblock %}
+	</main>
+</body>
+</html>

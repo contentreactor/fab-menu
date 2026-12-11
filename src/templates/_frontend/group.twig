@@ -1,0 +1,31 @@
+{#
+	One group of floating buttons.
+
+	Copy this to `templates/_fab-menu/group.twig` in your project to change the markup. The classes and
+	the `data-crfab` attributes are what the plugin's stylesheet and script go by.
+
+	@var group \ContentReactor\FabMenu\Models\Group
+	@var attributes array The group's attributes: its classes, its custom properties and what the script reads
+	@var itemsId string The ID of the list of buttons, which the main button controls
+	@var buttons array The buttons to show, each with its `button` model, `tag`, `attributes`, `icon` markup and `label`
+	@var trigger array|null The main button of a menu, with its `attributes`, `icon` and `closeIcon` markup and `label`
+#}
+<div{{ attr(attributes) }}>
+	{%- if trigger %}
+		<button{{ attr(trigger.attributes) }}>
+			<span class="crfab-button__icon crfab-trigger__open">{{ trigger.icon|raw }}</span>
+			<span class="crfab-button__icon crfab-trigger__close">{{ trigger.closeIcon|raw }}</span>
+			<span class="crfab-button__label">{{ trigger.label }}</span>
+		</button>
+	{%- endif %}
+	<ul class="crfab__items" id="{{ itemsId }}">
+		{%- for item in buttons %}
+			<li class="crfab__item">
+				<{{ item.tag }}{{ attr(item.attributes) }}>
+					<span class="crfab-button__icon">{{ item.icon|raw }}</span>
+					<span class="crfab-button__label">{{ item.label }}</span>
+				</{{ item.tag }}>
+			</li>
+		{%- endfor %}
+	</ul>
+</div>

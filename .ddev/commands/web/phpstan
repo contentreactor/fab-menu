@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+## Usage: phpstan [args]
+## Description: Run PHPStan analysis inside the DDEV container
+
+./vendor/bin/phpstan analyse --memory-limit=2G "$@"

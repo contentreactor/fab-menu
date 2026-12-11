@@ -1,0 +1,663 @@
+{#
+	The content of the group edit screen: one pane per tab.
+
+	@var group \ContentReactor\FabMenu\Models\Group
+	@var appearance \ContentReactor\FabMenu\Models\Appearance
+	@var rules \ContentReactor\FabMenu\Models\Rules
+	@var isNew bool
+	@var isPro bool Whether the plugin is on its Pro edition, which has the dates and the opening hours
+	@var userGroupOptions array The user groups a group can be limited to, as checkbox options with their UIDs
+#}
+{% import '_includes/forms' as forms %}
+
+{% set enums = 'ContentReactor\\FabMenu\\Enums\\' %}
+
+{# A distance only means something where the group holds on to that edge of the screen #}
+{% set positions = constant(enums ~ 'Position::BottomRight').cases() %}
+{% set sided = positions|filter(position => not position.isCentered())|map(position => position.value)|join('|') %}
+{% set ended = positions|filter(position => not position.isMiddle())|map(position => position.value)|join('|') %}
+{% set offsetXIf = 'appearance[position]=' ~ sided %}
+{% set offsetYIf = 'appearance[position]=' ~ ended %}
+
+{# A group that follows desktop on mobile starts out from its desktop place when it is given one of its own #}
+{% set mobile = appearance.mobileFollowsDesktop ? {
+	position: appearance.position,
+	direction: appearance.direction,
+	offsetX: appearance.offsetX,
+	offsetY: appearance.offsetY,
+} : {
+	position: appearance.mobilePosition,
+	direction: appearance.mobileDirection,
+	offsetX: appearance.mobileOffsetX,
+	offsetY: appearance.mobileOffsetY,
+} %}
+
+{{ group.id ? hiddenInput('groupId', group.id) }}
+
+<div id="buttons">
+	{{ forms.textField({
+		first: true,
+		label: 'Name'|t('fab-menu'),
+		instructions: 'What the group is called in the control panel. Visitors don’t see it.'|t('fab-menu'),
+		id: 'name',
+		name: 'name',
+		value: group.name,
+		errors: group.getErrors('name'),
+		required: true,
+		autofocus: isNew,
+	}) }}
+
+	<hr>
+
+	<h2>{{ 'Buttons'|t('fab-menu') }}</h2>
+
+	{% if group.hasErrors('buttons') %}
+		<ul class="errors">
+			{% for error in group.getErrors('buttons') %}
+				<li>{{ error }}</li>
+			{% endfor %}
+		</ul>
+	{% endif %}
+
+	{# Posted when every button has been removed, so the list arrives empty rather than not at all #}
+	{{ hiddenInput('buttons', '') }}
+
+	<div id="crfab-buttons" class="crfab-cards">
+		{% for button in group.getButtons() %}
+			{% include 'fab-menu/groups/_button' with {
+				button: button,
+				key: button.id ?: "new#{loop.index}",
+				expanded: false,
+			} only %}
+		{% endfor %}
+	</div>
+
+	<p id="crfab-empty" class="zilch small{{ group.getButtons()|length ? ' hidden' }}">{{ 'This group has no buttons yet.'|t('fab-menu') }}</p>
+
+	<button type="button" id="crfab-add" class="btn add icon dashed">{{ 'Add a button'|t('fab-menu') }}</button>
+</div>
+
+<div id="appearance" class="hidden">
+	{% namespace 'appearance' %}
+		<div class="flex-fields">
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('position'),
+				id: 'position',
+				name: 'position',
+				options: constant(enums ~ 'Position::BottomRight').options(),
+				value: appearance.position,
+				errors: appearance.getErrors('position'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('direction'),
+				instructions: 'Which way the buttons run.'|t('fab-menu'),
+				id: 'direction',
+				name: 'direction',
+				options: constant(enums ~ 'Direction::Vertical').options(),
+				value: appearance.direction,
+				errors: appearance.getErrors('direction'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('offsetX'),
+				id: 'offsetX',
+				name: 'offsetX',
+				type: 'number',
+				min: 0,
+				max: 1000,
+				size: 6,
+				unit: 'px',
+				value: appearance.offsetX,
+				errors: appearance.getErrors('offsetX'),
+				fieldClass: 'width-50',
+				fieldAttributes: {data: {'crfab-if': offsetXIf}},
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('offsetY'),
+				id: 'offsetY',
+				name: 'offsetY',
+				type: 'number',
+				min: 0,
+				max: 1000,
+				size: 6,
+				unit: 'px',
+				value: appearance.offsetY,
+				errors: appearance.getErrors('offsetY'),
+				fieldClass: 'width-50',
+				fieldAttributes: {data: {'crfab-if': offsetYIf}},
+			}) }}
+
+			{{ forms.lightswitchField({
+				label: appearance.getAttributeLabel('mobileFollowsDesktop'),
+				instructions: 'Turn it off to give the group a place of its own on screens narrower than {width} pixels.'|t('fab-menu', {
+					width: craft.app.plugins.getPlugin('fab-menu').settings.mobileBreakpoint,
+				}),
+				id: 'mobileFollowsDesktop',
+				name: 'mobileFollowsDesktop',
+				on: appearance.mobileFollowsDesktop,
+				errors: appearance.getErrors('mobileFollowsDesktop'),
+				fieldClass: 'width-100',
+			}) }}
+		</div>
+
+		<div id="mobile" class="flex-fields crfab-fields" data-crfab-if="appearance[mobileFollowsDesktop]!=1">
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('mobilePosition'),
+				id: 'mobilePosition',
+				name: 'mobilePosition',
+				options: constant(enums ~ 'Position::BottomRight').options(),
+				value: mobile.position,
+				errors: appearance.getErrors('mobilePosition'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('mobileDirection'),
+				id: 'mobileDirection',
+				name: 'mobileDirection',
+				options: constant(enums ~ 'Direction::Vertical').options(),
+				value: mobile.direction,
+				errors: appearance.getErrors('mobileDirection'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('mobileOffsetX'),
+				id: 'mobileOffsetX',
+				name: 'mobileOffsetX',
+				type: 'number',
+				min: 0,
+				max: 1000,
+				size: 6,
+				unit: 'px',
+				value: mobile.offsetX,
+				errors: appearance.getErrors('mobileOffsetX'),
+				fieldClass: 'width-50',
+				fieldAttributes: {data: {'crfab-if': 'appearance[mobilePosition]=' ~ sided}},
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('mobileOffsetY'),
+				id: 'mobileOffsetY',
+				name: 'mobileOffsetY',
+				type: 'number',
+				min: 0,
+				max: 1000,
+				size: 6,
+				unit: 'px',
+				value: mobile.offsetY,
+				errors: appearance.getErrors('mobileOffsetY'),
+				fieldClass: 'width-50',
+				fieldAttributes: {data: {'crfab-if': 'appearance[mobilePosition]=' ~ ended}},
+			}) }}
+		</div>
+
+		<hr>
+
+		<div class="flex-fields">
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('layout'),
+				instructions: 'A group with a single button always shows it.'|t('fab-menu'),
+				id: 'layout',
+				name: 'layout',
+				options: constant(enums ~ 'Layout::Menu').options(),
+				value: appearance.layout,
+				errors: appearance.getErrors('layout'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('trigger'),
+				instructions: 'Touch screens open it on tap either way.'|t('fab-menu'),
+				id: 'trigger',
+				name: 'trigger',
+				options: constant(enums ~ 'Trigger::Click').options(),
+				value: appearance.trigger,
+				errors: appearance.getErrors('trigger'),
+				fieldClass: 'width-50',
+				fieldAttributes: {data: {'crfab-if': 'appearance[layout]=menu'}},
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('triggerLabel'),
+				instructions: 'Says what the main button is for, e.g. “Contact us”.'|t('fab-menu'),
+				id: 'triggerLabel',
+				name: 'triggerLabel',
+				value: appearance.triggerLabel,
+				maxlength: 100,
+				errors: appearance.getErrors('triggerLabel'),
+				fieldClass: 'width-100',
+				fieldAttributes: {data: {'crfab-if': 'appearance[layout]=menu'}},
+			}) }}
+
+			{% set triggerIconInput %}
+				{% include 'fab-menu/groups/_icons' with {
+					name: 'triggerIcon',
+					value: appearance.triggerIcon,
+					labelledBy: 'triggerIcon-label',
+				} only %}
+			{% endset %}
+			{{ forms.field({
+				label: appearance.getAttributeLabel('triggerIcon'),
+				id: 'triggerIcon',
+				labelId: 'triggerIcon-label',
+				errors: appearance.getErrors('triggerIcon'),
+				fieldClass: 'width-100',
+				fieldset: true,
+				fieldAttributes: {data: {'crfab-if': 'appearance[layout]=menu'}},
+			}, triggerIconInput) }}
+		</div>
+
+		<hr>
+
+		<div class="flex-fields">
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('size'),
+				id: 'size',
+				name: 'size',
+				options: constant(enums ~ 'Size::Medium').options(),
+				value: appearance.size,
+				errors: appearance.getErrors('size'),
+				fieldClass: 'width-25',
+			}) }}
+
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('shape'),
+				id: 'shape',
+				name: 'shape',
+				options: constant(enums ~ 'Shape::Circle').options(),
+				value: appearance.shape,
+				errors: appearance.getErrors('shape'),
+				fieldClass: 'width-25',
+			}) }}
+
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('labelMode'),
+				id: 'labelMode',
+				name: 'labelMode',
+				options: constant(enums ~ 'LabelMode::Hover').options(),
+				value: appearance.labelMode,
+				errors: appearance.getErrors('labelMode'),
+				fieldClass: 'width-25',
+			}) }}
+
+			{% for color in ['backgroundColor', 'iconColor', 'labelBackgroundColor', 'labelColor'] %}
+				{{ forms.colorField({
+					label: appearance.getAttributeLabel(color),
+					id: color,
+					name: color,
+					value: attribute(appearance, color),
+					errors: appearance.getErrors(color),
+					fieldClass: 'width-25',
+				}) }}
+			{% endfor %}
+
+			{{ forms.lightswitchField({
+				label: appearance.getAttributeLabel('shadow'),
+				id: 'shadow',
+				name: 'shadow',
+				on: appearance.shadow,
+				errors: appearance.getErrors('shadow'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('zIndex'),
+				instructions: 'The `z-index` of the group. Raise it if something on the site covers the buttons.'|t('fab-menu'),
+				id: 'zIndex',
+				name: 'zIndex',
+				type: 'number',
+				min: 0,
+				size: 10,
+				value: appearance.zIndex,
+				errors: appearance.getErrors('zIndex'),
+				fieldClass: 'width-50',
+			}) }}
+		</div>
+
+		<hr>
+
+		{# The animation that asks for attention. Lite has three effects of the plugin's and the ones a project
+		   registered, played as they come. Pro has them all, and the designer: how long a run takes, how far it
+		   goes, its rhythm, and what starts and stops it. #}
+		{% set designed = not isPro and appearance.hasProAnimation() %}
+
+		<div class="flex-fields">
+			{{ forms.selectField({
+				label: appearance.getAttributeLabel('animation'),
+				instructions: 'Has the main button of a menu, or the buttons of a group that shows them all, move every now and then. Visitors who asked their device for less motion see none of it.'|t('fab-menu'),
+				id: 'animation',
+				name: 'animation',
+				options: animationOptions,
+				value: appearance.animation,
+				tip: isPro or designed ? null : 'More effects, and the designer for an animation’s speed, strength and rhythm, come with FAB Menu Pro.'|t('fab-menu'),
+				warning: designed ? 'This group’s animation was designed with FAB Menu Pro. The design is kept, but FAB Menu Lite plays effects as they come, and none of those that come with FAB Menu Pro.'|t('fab-menu') : null,
+				errors: appearance.getErrors('animation'),
+				fieldClass: 'width-100',
+			}) }}
+		</div>
+
+		{% if isPro %}
+			<div id="design" class="flex-fields crfab-fields" data-crfab-if="appearance[animation]!=none">
+				{{ forms.selectField({
+					label: appearance.getAttributeLabel('animationTarget'),
+					id: 'animationTarget',
+					name: 'animationTarget',
+					options: constant(enums ~ 'AnimationTarget::All').options(),
+					value: appearance.animationTarget,
+					errors: appearance.getErrors('animationTarget'),
+					fieldClass: 'width-100',
+					fieldAttributes: {data: {'crfab-if': 'appearance[layout]=stack'}},
+				}) }}
+
+				{{ forms.textField({
+					label: appearance.getAttributeLabel('animationDuration'),
+					instructions: 'One run of the effect, start to finish.'|t('fab-menu'),
+					id: 'animationDuration',
+					name: 'animationDuration',
+					type: 'number',
+					min: 0.2,
+					max: 5,
+					step: 0.1,
+					size: 6,
+					unit: 'seconds'|t('fab-menu'),
+					value: appearance.animationDuration,
+					errors: appearance.getErrors('animationDuration'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.textField({
+					label: appearance.getAttributeLabel('animationPause'),
+					instructions: 'The rest after each run.'|t('fab-menu'),
+					id: 'animationPause',
+					name: 'animationPause',
+					type: 'number',
+					min: 0,
+					max: 60,
+					step: 0.5,
+					size: 6,
+					unit: 'seconds'|t('fab-menu'),
+					value: appearance.animationPause,
+					errors: appearance.getErrors('animationPause'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.textField({
+					label: appearance.getAttributeLabel('animationStrength'),
+					instructions: '100 is the effect as it comes.'|t('fab-menu'),
+					id: 'animationStrength',
+					name: 'animationStrength',
+					type: 'number',
+					min: 25,
+					max: 200,
+					step: 5,
+					size: 6,
+					unit: '%',
+					value: appearance.animationStrength,
+					errors: appearance.getErrors('animationStrength'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.textField({
+					label: appearance.getAttributeLabel('animationRuns'),
+					instructions: '0 keeps it going.'|t('fab-menu'),
+					id: 'animationRuns',
+					name: 'animationRuns',
+					type: 'number',
+					min: 0,
+					max: 50,
+					size: 6,
+					value: appearance.animationRuns,
+					errors: appearance.getErrors('animationRuns'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.selectField({
+					label: appearance.getAttributeLabel('animationStart'),
+					instructions: 'What the first run waits for.'|t('fab-menu'),
+					id: 'animationStart',
+					name: 'animationStart',
+					options: constant(enums ~ 'AnimationStart::Shown').options(),
+					value: appearance.animationStart,
+					errors: appearance.getErrors('animationStart'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.textField({
+					label: appearance.getAttributeLabel('animationWait'),
+					instructions: 'On the screen, or idle, for this long.'|t('fab-menu'),
+					id: 'animationWait',
+					name: 'animationWait',
+					type: 'number',
+					min: 0,
+					max: 600,
+					size: 6,
+					unit: 'seconds'|t('fab-menu'),
+					value: appearance.animationWait,
+					errors: appearance.getErrors('animationWait'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.lightswitchField({
+					label: appearance.getAttributeLabel('animationStopOnUse'),
+					instructions: 'The animation ends once the visitor has opened the menu or pressed a button, and stays off until the next page.'|t('fab-menu'),
+					id: 'animationStopOnUse',
+					name: 'animationStopOnUse',
+					on: appearance.animationStopOnUse,
+					errors: appearance.getErrors('animationStopOnUse'),
+					fieldClass: 'width-100',
+				}) }}
+			</div>
+		{% endif %}
+	{% endnamespace %}
+</div>
+
+<div id="visibility" class="hidden">
+	{% namespace 'rules' %}
+		<div class="flex-fields">
+			{{ forms.selectField({
+				label: rules.getAttributeLabel('devices'),
+				instructions: 'Screens narrower than {width} pixels count as mobile.'|t('fab-menu', {
+					width: craft.app.plugins.getPlugin('fab-menu').settings.mobileBreakpoint,
+				}),
+				id: 'devices',
+				name: 'devices',
+				options: constant(enums ~ 'Device::All').options(),
+				value: rules.devices,
+				errors: rules.getErrors('devices'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.selectField({
+				label: rules.getAttributeLabel('audience'),
+				id: 'audience',
+				name: 'audience',
+				options: constant(enums ~ 'Audience::Everyone').options(),
+				value: rules.audience,
+				errors: rules.getErrors('audience'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{% if userGroupOptions %}
+				{{ forms.checkboxGroupField({
+					label: rules.getAttributeLabel('userGroups'),
+					instructions: 'The group is shown to the members of the user groups ticked here. Leave them all unticked to show it to every logged-in user.'|t('fab-menu'),
+					id: 'userGroups',
+					name: 'userGroups',
+					options: userGroupOptions,
+					values: rules.userGroups,
+					errors: rules.getErrors('userGroups'),
+					fieldClass: 'width-100',
+					fieldAttributes: {data: {'crfab-if': 'rules[audience]=loggedIn'}},
+				}) }}
+			{% endif %}
+
+			{{ forms.selectField({
+				label: rules.getAttributeLabel('uriMode'),
+				id: 'uriMode',
+				name: 'uriMode',
+				options: constant(enums ~ 'UriMode::All').options(),
+				value: rules.uriMode,
+				errors: rules.getErrors('uriMode'),
+				fieldClass: 'width-100',
+			}) }}
+
+			{{ forms.textareaField({
+				label: rules.getAttributeLabel('uris'),
+				instructions: 'One per line, without the domain. `*` stands for anything, so `blog/*` covers every page under the blog, and `/` is the homepage.'|t('fab-menu'),
+				id: 'uris',
+				name: 'uris',
+				value: rules.uris|join("\n"),
+				rows: 5,
+				class: 'code',
+				errors: rules.getErrors('uris'),
+				fieldClass: 'width-100',
+				fieldAttributes: {data: {'crfab-if': 'rules[uriMode]=include|exclude'}},
+			}) }}
+		</div>
+
+		<hr>
+
+		{% if isPro %}
+			<div class="flex-fields">
+				{{ forms.dateTimeField({
+					label: rules.getAttributeLabel('startDate'),
+					id: 'startDate',
+					name: 'startDate',
+					value: rules.startDate,
+					errors: rules.getErrors('startDate'),
+					fieldClass: 'width-50',
+				}) }}
+
+				{{ forms.dateTimeField({
+					label: rules.getAttributeLabel('endDate'),
+					id: 'endDate',
+					name: 'endDate',
+					value: rules.endDate,
+					errors: rules.getErrors('endDate'),
+					fieldClass: 'width-50',
+				}) }}
+
+				{{ forms.lightswitchField({
+					label: rules.getAttributeLabel('scheduled'),
+					instructions: 'For buttons that should only be there while someone is, like a call button during opening hours.'|t('fab-menu'),
+					id: 'scheduled',
+					name: 'scheduled',
+					on: rules.scheduled,
+					toggle: 'schedule',
+					errors: rules.getErrors('scheduled'),
+					fieldClass: 'width-100',
+				}) }}
+			</div>
+
+			<div id="schedule" class="flex-fields crfab-fields{{ rules.scheduled ? '' : ' hidden' }}">
+				{% set dayOptions = [] %}
+				{% for day in 1..7 %}
+					{# 2024-01-01 was a Monday #}
+					{% set dayOptions = dayOptions|merge([{label: date("2024-01-0#{day}")|date('l'), value: day}]) %}
+				{% endfor %}
+				{{ forms.checkboxGroupField({
+					label: rules.getAttributeLabel('days'),
+					id: 'days',
+					name: 'days',
+					options: dayOptions,
+					values: rules.days,
+					errors: rules.getErrors('days'),
+					fieldClass: 'width-100',
+				}) }}
+
+				{{ forms.textField({
+					label: rules.getAttributeLabel('timeFrom'),
+					id: 'timeFrom',
+					name: 'timeFrom',
+					type: 'time',
+					value: rules.timeFrom,
+					errors: rules.getErrors('timeFrom'),
+					fieldClass: 'width-25',
+				}) }}
+
+				{{ forms.textField({
+					label: rules.getAttributeLabel('timeTo'),
+					instructions: 'In the {timeZone} time zone.'|t('fab-menu', {timeZone: craft.app.getTimeZone()}),
+					id: 'timeTo',
+					name: 'timeTo',
+					type: 'time',
+					value: rules.timeTo,
+					errors: rules.getErrors('timeTo'),
+					fieldClass: 'width-75',
+				}) }}
+			</div>
+		{% else %}
+			{# Dates and opening hours come with Pro. A group that has them from there keeps them, which is worth a warning. #}
+			{{ forms.field({
+				label: 'Dates and opening hours'|t('fab-menu'),
+				id: 'proRules',
+				fieldset: true,
+				tip: rules.hasProRules() ? null : 'Showing a group from one date to another, or only during opening hours, comes with FAB Menu Pro.'|t('fab-menu'),
+				warning: rules.hasProRules() ? 'This group has dates or opening hours from FAB Menu Pro. They are kept, but FAB Menu Lite doesn’t go by them: the group is shown at any time.'|t('fab-menu') : null,
+			}, '') }}
+		{% endif %}
+
+		<hr>
+
+		<div class="flex-fields">
+			{{ forms.textField({
+				label: rules.getAttributeLabel('delay'),
+				instructions: 'How long the visitor is on the page before the group appears.'|t('fab-menu'),
+				id: 'delay',
+				name: 'delay',
+				type: 'number',
+				min: 0,
+				max: 3600,
+				size: 6,
+				unit: 'seconds'|t('fab-menu'),
+				value: rules.delay,
+				errors: rules.getErrors('delay'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.textField({
+				label: rules.getAttributeLabel('scrollPercent'),
+				instructions: 'How far down the page the visitor scrolls before the group appears.'|t('fab-menu'),
+				id: 'scrollPercent',
+				name: 'scrollPercent',
+				type: 'number',
+				min: 0,
+				max: 100,
+				size: 6,
+				unit: '%',
+				value: rules.scrollPercent,
+				errors: rules.getErrors('scrollPercent'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.lightswitchField({
+				label: rules.getAttributeLabel('hideOnScrollBack'),
+				instructions: 'The group goes away again above the scroll distance, as a button back to the top should. Turn it off to keep the group on the screen once it has appeared.'|t('fab-menu'),
+				id: 'hideOnScrollBack',
+				name: 'hideOnScrollBack',
+				on: rules.hideOnScrollBack,
+				errors: rules.getErrors('hideOnScrollBack'),
+				fieldClass: 'width-100',
+				fieldAttributes: {data: {'crfab-if': 'rules[scrollPercent]!=|0'}},
+			}) }}
+		</div>
+	{% endnamespace %}
+</div>
+
+{% js %}
+	new Craft.FabMenu.GroupEditor({
+		list: '#crfab-buttons',
+		empty: '#crfab-empty',
+		add: '#crfab-add',
+		stage: '#crfab-preview-stage',
+		screens: '#crfab-preview-screens',
+		previewToggle: '#crfab-preview-toggle',
+		previewPanel: '#crfab-preview-panel',
+		nextKey: {{ (group.getButtons()|length + 1)|json_encode|raw }},
+	});
+{% endjs %}

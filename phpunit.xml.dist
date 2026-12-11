@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache">
+	<testsuites>
+		<testsuite name="FAB Menu">
+			<directory>tests/unit</directory>
+			<directory>tests/controllers</directory>
+		</testsuite>
+	</testsuites>
+	<!-- Deprecations only count when the plugin's own code raises them: Craft's control panel templates raise
+	     some of Twig's, which nothing here can do anything about -->
+	<source ignoreIndirectDeprecations="true">
+		<include>
+			<directory>src</directory>
+			<directory>public</directory>
+		</include>
+	</source>
+	<!-- The tests boot a real Craft application out of tests/_craft, which DDEV also serves as the sandbox site.
+	     The database values are the DDEV container's; CI rewrites them to point at its own database service,
+	     as Craft Pest sets these over the environment's. -->
+	<php>
+		<env name="CRAFT_ENVIRONMENT" value="test"/>
+		<env name="CRAFT_APP_ID" value="fab-menu-sandbox"/>
+		<!-- Signs cookies, so tests can act as a user without a request carrying a session -->
+		<env name="CRAFT_SECURITY_KEY" value="fab-menu-tests"/>
+		<env name="CRAFT_BASE_PATH" value="tests/_craft"/>
+		<env name="CRAFT_VENDOR_PATH" value="vendor"/>
+		<!-- Craft Pest's requests have no web root, which would otherwise publish cpresources to the package root -->
+		<env name="CRAFT_WEB_ROOT" value="tests/_craft/web"/>
+		<env name="CRAFT_DB_DRIVER" value="mysql"/>
+		<env name="CRAFT_DB_SERVER" value="db"/>
+		<env name="CRAFT_DB_PORT" value="3306"/>
+		<env name="CRAFT_DB_DATABASE" value="db"/>
+		<env name="CRAFT_DB_USER" value="db"/>
+		<env name="CRAFT_DB_PASSWORD" value="db"/>
+		<!-- What Craft Pest installs Craft with on an empty database. The site URL is an environment variable,
+		     so the sandbox site answers on DDEV's hostname while the tests keep their own. -->
+		<env name="CRAFT_INSTALL_USERNAME" value="admin"/>
+		<env name="CRAFT_INSTALL_EMAIL" value="admin@example.com"/>
+		<env name="CRAFT_INSTALL_PASSWORD" value="password"/>
+		<env name="CRAFT_INSTALL_SITENAME" value="FAB Menu Sandbox"/>
+		<env name="CRAFT_INSTALL_SITEURL" value="$PRIMARY_SITE_URL"/>
+		<env name="PRIMARY_SITE_URL" value="http://localhost:8080"/>
+	</php>
+</phpunit>

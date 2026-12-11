@@ -1,0 +1,17 @@
+// FAB Menu: for groups with a place of their own on mobile.
+//
+// Such a group carries `crfab--d-…` classes for where it sits on desktop and `crfab--m-…` classes for where it
+// sits on mobile, in place of the plain ones, and this is what gives each set its screens. A page only gets it
+// when it has such a group, inline, with the breakpoint from the plugin's settings written in: media queries
+// can't read a custom property, so the two widths below stand in for it until then.
+
+@use 'positions' as *;
+
+@media (min-width: 111111px) {
+	@include positions('crfab--d-');
+}
+
+// The distances are the group's own for mobile, and the ones it has for desktop where it has none
+@media (max-width: 111110px) {
+	@include positions('crfab--m-', '--crfab-mx, var(--crfab-x)', '--crfab-my, var(--crfab-y)');
+}

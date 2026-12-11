@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+
+## Usage: craft [args]
+## Description: Run a Craft console command in the sandbox install under tests/_craft
+## ExecRaw: true
+
+php tests/_craft/craft "$@"

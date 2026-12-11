@@ -1,0 +1,9 @@
+{% extends '_layout' %}
+
+{% block title %}Manual placement{% endblock %}
+
+{% block content %}
+	<h1>Manual placement</h1>
+	<p>This template prints the groups itself, so they aren't added a second time at the end of the page.</p>
+	<div id="manual">{{ craft.fabMenu.render() }}</div>
+{% endblock %}

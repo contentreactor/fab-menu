@@ -1,0 +1,141 @@
+// Everything about a group that depends on where it sits and which way its buttons run.
+//
+// It is a mixin because it is needed twice. The stylesheet has it for the classes every group carries. A group
+// with a place of its own on mobile carries two sets of classes instead, one per kind of screen, and gets the
+// same rules for each set from `mobile.scss`, inside the media queries that tell the screens apart.
+
+// @param $p What the classes of the positions and directions begin with
+// @param $x The custom property with the distance from the side, with its fallback if it has one
+// @param $y The custom property with the distance from the top or bottom, likewise
+@mixin positions($p: 'crfab--', $x: '--crfab-x', $y: '--crfab-y') {
+	// The positions by the edge of the screen they hold on to. `top` and `bottom` hold on to neither side and
+	// sit centered between them; `left` and `right` hold on to neither end and sit halfway down.
+	$right: '.#{$p}bottom-right, .#{$p}right, .#{$p}top-right';
+	$left: '.#{$p}bottom-left, .#{$p}left, .#{$p}top-left';
+	$bottom: '.#{$p}bottom-right, .#{$p}bottom, .#{$p}bottom-left';
+	$top: '.#{$p}top-right, .#{$p}top, .#{$p}top-left';
+	$center: '.#{$p}top, .#{$p}bottom';
+	$middle: '.#{$p}right, .#{$p}left';
+	$vertical: '.#{$p}vertical';
+	$horizontal: '.#{$p}horizontal';
+
+	// Where the group sits
+
+	#{$right} {
+		right: calc(var(#{$x}) + env(safe-area-inset-right, 0px));
+	}
+
+	#{$left} {
+		left: calc(var(#{$x}) + env(safe-area-inset-left, 0px));
+	}
+
+	#{$bottom} {
+		bottom: calc(var(#{$y}) + env(safe-area-inset-bottom, 0px));
+	}
+
+	#{$top} {
+		top: calc(var(#{$y}) + env(safe-area-inset-top, 0px));
+	}
+
+	#{$middle} {
+		top: 50%;
+		transform: translateY(-50%);
+	}
+
+	// From side to side, with the buttons in the middle: a row of them has the whole width to be centered in,
+	// and the group still only takes the clicks that land on a button
+	#{$center} {
+		right: 0;
+		left: 0;
+		justify-content: center;
+	}
+
+	// Which way the buttons run
+
+	#{$horizontal} .crfab__items {
+		flex-direction: row;
+	}
+
+	// The side the labels are on
+
+	:is(#{$right}) .crfab-button__label {
+		right: calc(100% + 10px);
+	}
+
+	// Centered buttons have room on either side, and use the one text runs towards
+	:is(#{$left}, #{$center}) .crfab-button__label {
+		left: calc(100% + 10px);
+	}
+
+	// Buttons in a row have no room beside them, so their labels go above, or below at the top of the screen
+	#{$horizontal} .crfab-button__label {
+		top: auto;
+		right: auto;
+		bottom: calc(100% + 8px);
+		left: 50%;
+		transform: translateX(-50%);
+	}
+
+	#{$horizontal}:is(#{$top}, #{$middle}) .crfab-button__label {
+		top: calc(100% + 8px);
+		bottom: auto;
+	}
+
+	// The way a menu opens
+
+	.crfab--menu#{$vertical} {
+		&:is(#{$bottom}) .crfab__items {
+			bottom: calc(100% + var(--crfab-gap));
+		}
+
+		&:is(#{$top}, #{$middle}) .crfab__items {
+			top: calc(100% + var(--crfab-gap));
+		}
+
+		&:is(#{$right}) .crfab__items {
+			right: 0;
+		}
+
+		&:is(#{$left}) .crfab__items {
+			left: 0;
+		}
+	}
+
+	.crfab--menu#{$horizontal} {
+		.crfab__items {
+			top: 0;
+		}
+
+		&:is(#{$right}) .crfab__items {
+			right: calc(100% + var(--crfab-gap));
+		}
+
+		&:is(#{$left}) .crfab__items {
+			left: calc(100% + var(--crfab-gap));
+		}
+
+		// A row has no side to open to from the center, so it opens above the main button, or below it at the top
+		&.#{$p}bottom .crfab__items {
+			top: auto;
+			bottom: calc(100% + var(--crfab-gap));
+		}
+
+		&.#{$p}top .crfab__items {
+			top: calc(100% + var(--crfab-gap));
+		}
+
+		// Which is where the main button's own label would be, so that one goes beside it
+		&:is(#{$center}) .crfab-trigger .crfab-button__label {
+			top: 50%;
+			bottom: auto;
+			left: calc(100% + 10px);
+			transform: translateY(-50%);
+		}
+	}
+
+	// Centered menus open centered on their main button, whichever way their buttons run
+	.crfab--menu:is(#{$center}) .crfab__items {
+		left: 50%;
+		transform: translateX(-50%);
+	}
+}

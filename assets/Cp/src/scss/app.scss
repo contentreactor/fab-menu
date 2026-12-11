@@ -1,0 +1,344 @@
+// FAB Menu: the list of groups and the group edit screen in the control panel.
+
+// The list of groups, on an edition that leaves some of them off the site: FAB Menu Lite shows the first one.
+// Which rows that leaves off goes by their place in the list, so that is what the rules here go by. It holds
+// while a row is dragged and once it is dropped, with no word from the server in between.
+
+.crfab-groups--held .vuetable-body tr {
+	// What a row says about itself: one line for the place the edition shows, another for the rest
+	&:first-child .crfab-held__rest,
+	&:not(:first-child) .crfab-held__first {
+		display: none;
+	}
+
+	&:not(:first-child) {
+		> td {
+			background-color: var(--gray-050, #f3f7fc);
+			color: var(--medium-text-color, #596673);
+		}
+
+		// Still a link to the group's screen, where it can be changed. It only looks the part.
+		> td a:not(.delete) {
+			color: inherit;
+		}
+
+		// Off, whether or not the group itself is switched on
+		.status {
+			background-color: transparent;
+			box-shadow: inset 0 0 0 2px var(--gray-500, #607d9f);
+		}
+	}
+}
+
+// The list of buttons
+
+.crfab-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 14px;
+
+	&:empty {
+		display: none;
+	}
+}
+
+.crfab-card {
+	border: 1px solid var(--hairline-color, rgba(96, 125, 159, 0.25));
+	border-radius: var(--large-border-radius, 5px);
+	background: var(--white, #fff);
+
+	&.has-errors {
+		border-color: var(--error-color, #cf1124);
+	}
+
+	&.is-collapsed .crfab-card__body {
+		display: none;
+	}
+
+	// While it's being dragged
+	&.draghelper {
+		box-shadow: 0 8px 24px rgba(31, 41, 51, 0.2);
+	}
+}
+
+.crfab-card__header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+}
+
+.crfab-card__move {
+	flex: none;
+	width: 20px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: move;
+}
+
+.crfab-card__icon {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--gray-100, #e4edf6);
+	color: var(--gray-700, #3f4d5a);
+
+	svg {
+		width: 16px;
+		height: 16px;
+	}
+}
+
+.crfab-card__summary {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	gap: 8px;
+	min-width: 0;
+	padding: 6px 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--focus-ring-color, #0f74b1);
+		outline-offset: 2px;
+	}
+}
+
+.crfab-card__title {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.crfab-card__meta {
+	flex: none;
+	font-size: 12px;
+}
+
+.crfab-card__delete {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--small-border-radius, 3px);
+	background: none;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--gray-100, #e4edf6);
+	}
+}
+
+.crfab-card__body {
+	padding: 20px 24px 24px;
+	border-top: 1px solid var(--hairline-color, rgba(96, 125, 159, 0.25));
+}
+
+// Waiting for the fields of the action that was just picked
+.crfab-card.is-loading .crfab-card__body {
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+// The icon picker
+
+.crfab-icons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.crfab-icons__option {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 36px;
+	min-width: 36px;
+	padding: 0 9px;
+	justify-content: center;
+	border: 1px solid var(--hairline-color, rgba(96, 125, 159, 0.25));
+	border-radius: var(--medium-border-radius, 4px);
+	background: var(--white, #fff);
+	color: var(--gray-700, #3f4d5a);
+	cursor: pointer;
+
+	&:hover {
+		background: var(--gray-050, #f3f7fc);
+	}
+
+	&:has(input:checked) {
+		border-color: var(--dark-sel-color, #1f5fea);
+		background: var(--light-sel-color, #e4edf6);
+		color: var(--dark-sel-color, #1f5fea);
+		box-shadow: inset 0 0 0 1px var(--dark-sel-color, #1f5fea);
+	}
+
+	&:has(input:focus-visible) {
+		outline: 2px solid var(--focus-ring-color, #0f74b1);
+		outline-offset: 2px;
+	}
+}
+
+.crfab-icons__icon {
+	display: flex;
+
+	svg {
+		width: 16px;
+		height: 16px;
+	}
+}
+
+.crfab-icons__name {
+	font-size: 12px;
+}
+
+// Fields that come and go with a switch above them. Craft's rows of fields pull whatever follows up against
+// their last field, which a second row of fields has to undo to keep its distance.
+
+.flex-fields + .crfab-fields {
+	margin-block-start: var(--xl, 24px);
+}
+
+// The preview: a bar under the box with the group's status, and a panel that drops down from it. The panel lies
+// over what is under it, so the preview takes no room while it is put away.
+
+.crfab-preview {
+	position: relative;
+	// As wide as the boxes of the sidebar, which reach past its padding
+	margin-inline: var(--neg-padding, -24px);
+	margin-block-end: var(--spacing, 18px);
+}
+
+.crfab-preview__toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	min-height: 44px;
+	padding-block: 0;
+	// Its wording under that of the box above it, its arrow under that box's switch
+	padding-inline: 14px;
+	border: 0;
+	border-radius: var(--large-border-radius, 5px);
+	// A box like the one above it
+	background-color: var(--gray-050, #f3f7fc);
+	box-shadow:
+		0 0 0 1px #cdd8e4,
+		0 2px 12px rgba(205, 216, 228, 0.5);
+	color: var(--gray-600, #515f6c);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:hover,
+	&[aria-expanded='true'] {
+		background-color: var(--white, #fff);
+	}
+
+	&:focus-visible {
+		outline: none;
+		box-shadow: var(--focus-ring, 0 0 0 1px #127fbf, 0 0 0 3px rgba(18, 127, 191, 0.5));
+	}
+
+	// The arrow of Craft's own menu buttons, which turns round once the panel is down
+	&::after {
+		content: '';
+		flex: none;
+		width: 7px;
+		height: 7px;
+		margin-block-start: -4px;
+		border: solid;
+		border-width: 0 2px 2px 0;
+		opacity: 0.8;
+		transform: rotate(45deg);
+	}
+
+	&[aria-expanded='true']::after {
+		margin-block-start: 4px;
+		transform: rotate(225deg);
+	}
+}
+
+.crfab-preview__panel {
+	position: absolute;
+	z-index: 2;
+	inset-block-start: calc(100% + 6px);
+	// Wider than the sidebar, by as much on either side as there is room for next to it: short of the pane with the
+	// fields, so none of them ends up under it
+	inset-inline: -16px;
+	padding: 6px;
+	border-radius: var(--large-border-radius, 5px);
+	background-color: var(--white, #fff);
+	box-shadow:
+		0 0 0 1px rgba(31, 41, 51, 0.1),
+		0 5px 20px rgba(31, 41, 51, 0.25);
+
+	&[hidden] {
+		display: none;
+	}
+
+	// Where Craft puts the sidebar under the fields, it is as wide as they are, and so is the panel
+	@media only screen and (max-width: 60.8125rem) {
+		inset-inline: 0;
+	}
+}
+
+.crfab-preview__screens {
+	margin-block-end: 6px;
+}
+
+.crfab-preview__stage {
+	position: relative;
+	// Room for a menu of six. Less on a low screen, going by where the panel is once the page is scrolled and the
+	// sidebar has stopped under Craft's header: a menu of five still fits on a laptop.
+	height: clamp(240px, calc(100vh - 280px), 420px);
+	overflow: hidden;
+	border: 1px solid var(--hairline-color, rgba(96, 125, 159, 0.25));
+	border-radius: var(--medium-border-radius, 4px);
+	background-color: var(--gray-050, #f3f7fc);
+
+	// The stage stands in for the screen: the group is placed within it, and stays within it whatever its offsets
+	.crfab {
+		--crfab-x: 14px !important;
+		--crfab-y: 14px !important;
+
+		position: absolute;
+		z-index: 1;
+	}
+
+	.crfab-button__label {
+		max-width: 180px;
+	}
+
+	&.is-loading {
+		opacity: 0.6;
+	}
+}
+
+.crfab-preview__empty {
+	position: absolute;
+	inset: auto 16px 16px;
+	margin: 0;
+	color: var(--medium-text-color, #606d7b);
+	text-align: center;
+}
+
+.crfab-preview__note {
+	margin: 8px 4px 2px;
+	font-size: 12px;
+}

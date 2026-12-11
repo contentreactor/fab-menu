@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<!-- The fan of icon.svg by itself, for the navigation: drawn on the pixels of the 16px it is shown at, 6.25 units each -->
+	<path fill-rule="evenodd" d="M37.5 68.75a31.25 31.25 0 1 0 62.5 0a31.25 31.25 0 1 0-62.5 0ZM62.5 50H75v12.5h12.5V75H75v12.5H62.5V75H50V62.5h12.5Z"/>
+	<path d="M0 68.75a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0-25 0ZM16.48 28.98a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0-25 0ZM56.25 12.5a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0-25 0Z"/>
+</svg>

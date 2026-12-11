@@ -1,0 +1,65 @@
+{#
+	The sidebar of the group edit screen: what decides whether the group is live, and the preview under it.
+
+	@var group \ContentReactor\FabMenu\Models\Group
+	@var isNew bool
+	@var available bool Whether the plugin's edition works with the group
+#}
+{% import '_includes/forms' as forms %}
+
+<div class="meta">
+	{{ forms.lightswitchField({
+		label: 'Enabled'|t('fab-menu'),
+		id: 'enabled',
+		name: 'enabled',
+		on: group.enabled,
+		warning: available ? null : 'This group is not on the site: FAB Menu Lite shows the first group in the list, and FAB Menu Pro all of them.'|t('fab-menu'),
+	}) }}
+
+	{% if craft.app.getIsMultiSite() %}
+		{% set siteOptions = [{label: 'All sites'|t('fab-menu'), value: ''}] %}
+		{% for site in craft.app.sites.getAllSites() %}
+			{% set siteOptions = siteOptions|merge([{label: site.getUiLabel(), value: site.id}]) %}
+		{% endfor %}
+		{{ forms.selectField({
+			label: 'Site'|t('fab-menu'),
+			id: 'siteId',
+			name: 'siteId',
+			options: siteOptions,
+			value: group.siteId ?? '',
+			errors: group.getErrors('siteId'),
+		}) }}
+	{% endif %}
+</div>
+
+{#
+	The preview drops down from its button and lies over what is under it, so it takes no room while it is put
+	away. It stays down until the button is used again: the fields can be worked on while it follows along.
+#}
+<div class="crfab-preview">
+	<button type="button" id="crfab-preview-toggle" class="crfab-preview__toggle" aria-expanded="false" aria-controls="crfab-preview-panel">
+		<span>{{ 'Preview'|t('fab-menu') }}</span>
+	</button>
+	<div id="crfab-preview-panel" class="crfab-preview__panel" role="group" aria-labelledby="crfab-preview-toggle" hidden>
+		{# Which screen the preview is of, for a group that sits somewhere else on mobile #}
+		<div id="crfab-preview-screens" class="btngroup small crfab-preview__screens" role="group" aria-label="{{ 'Screen'|t('fab-menu') }}" data-crfab-if="appearance[mobileFollowsDesktop]!=1">
+			<button type="button" class="btn small active" data-crfab-screen="desktop" aria-pressed="true">{{ 'Desktop'|t('fab-menu') }}</button>
+			<button type="button" class="btn small" data-crfab-screen="mobile" aria-pressed="false">{{ 'Mobile'|t('fab-menu') }}</button>
+		</div>
+		<div id="crfab-preview-stage" class="crfab-preview__stage" aria-live="off"></div>
+		<p class="crfab-preview__note light">{{ 'As the fields stand, saved or not. Visibility rules don’t apply here.'|t('fab-menu') }}</p>
+	</div>
+</div>
+
+{% if not isNew %}
+	<dl class="meta read-only">
+		<div class="data">
+			<dt class="heading">{{ 'Created at'|t('app') }}</dt>
+			<dd class="value">{{ group.dateCreated|datetime('short') }}</dd>
+		</div>
+		<div class="data">
+			<dt class="heading">{{ 'Updated at'|t('app') }}</dt>
+			<dd class="value">{{ group.dateUpdated|datetime('short') }}</dd>
+		</div>
+	</dl>
+{% endif %}

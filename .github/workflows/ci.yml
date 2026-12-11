@@ -1,0 +1,102 @@
+# Checks every push to develop and every pull request: code style, static analysis and the tests, for PHP and for JavaScript
+name: CI
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+  # Lets a run be started by hand from the Actions tab
+  workflow_dispatch:
+
+# A newer push to a pull request cancels the run still going for the older one
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php:
+          # The lowest version composer.json allows, and the one DDEV runs
+          - '8.2'
+    # The tests boot a real Craft application, which needs a database. Its name and credentials are DDEV's,
+    # so phpunit.xml.dist only has to be told where it is.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: db
+          MYSQL_USER: db
+          MYSQL_PASSWORD: db
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: bcmath, curl, dom, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+
+      # composer.lock isn't committed, so every run resolves the newest versions composer.json allows
+      - uses: ramsey/composer-install@v4
+
+      - name: Check code style
+        run: composer check-cs
+
+      - name: Analyse
+        run: composer phpstan
+
+      # Craft Pest sets phpunit.xml's env values over the environment's, so the database is changed in the file itself
+      - name: Point the tests at the database service
+        run: |
+          sed -i 's|name="CRAFT_DB_SERVER" value="[^"]*"|name="CRAFT_DB_SERVER" value="127.0.0.1"|' phpunit.xml.dist
+          grep CRAFT_DB_ phpunit.xml.dist
+
+      # The first test installs Craft and the plugin into the empty database
+      - name: Run tests
+        run: composer test
+
+  js:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check formatting
+        run: npm run prettier:check
+
+      - name: Run tests
+        run: npm test
+
+      # The built files are committed, so they have to match their sources
+      - name: Build
+        run: npm run prod
+
+      - name: Check that the built files are up to date
+        run: git diff --exit-code -- public

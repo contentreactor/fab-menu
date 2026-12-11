@@ -1,0 +1,19 @@
+*.DS_Store
+*Thumbs.db
+*.log
+/.idea
+/.vscode
+/.tmp
+/.env
+/vendor
+/node_modules
+/composer.lock
+/.phpunit.cache
+/.php-cs-fixer.cache
+/public/*/dist/**/*.map
+
+# The sandbox Craft install the tests run in: everything it writes at runtime
+/tests/_craft/config/license.key
+/tests/_craft/config/project
+/tests/_craft/storage
+/tests/_craft/web/cpresources
