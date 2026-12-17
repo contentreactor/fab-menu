@@ -30,8 +30,10 @@ test('renders a group as a labelled list of buttons', function () {
 
 	expect($html)->toContain('id="crfab-' . $group->uid . '"')
 		->and($html)->toContain('data-crfab="' . $group->uid . '"')
-		->and($html)->toContain('role="group"')
-		->and($html)->toContain('aria-label="Contact us"')
+		// A menu, whose main button has the name, which the group doesn't repeat
+		->and($html)->toContain('<span class="crfab-button__label">Contact us</span>')
+		->and($html)->not->toContain('role="group"')
+		->and($html)->not->toContain('aria-label=')
 		->and($html)->toContain('<ul class="crfab__items" id="crfab-items-' . $group->uid . '">')
 		->and(substr_count($html, '<li class="crfab__item">'))->toBe(2)
 		->and($html)->toMatch('/<a class="crfab-button" href="tel:\+4312345678" data-crfab-type="phone">/')
@@ -83,26 +85,49 @@ test('leaves out what a group doesn’t have', function () {
 	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['shadow' => false]]));
 
 	expect($html)->toContain('class="crfab crfab--bottom-right crfab--stack crfab--vertical crfab--labels-hover"')
-		->and($html)->not->toContain('data-crfab-config')
+		// Only what every group gets from the settings
+		->and(clientConfig($html))->toBe(['skip' => 'Skip to: Quick actions', 'clear' => true])
 		->and($html)->not->toMatch('/<div[^>]* hidden/');
+});
+
+test('tells the script nothing about a group that has nothing to tell', function () {
+	plugin()->getSettings()->skipLink = false;
+	plugin()->getSettings()->keepFocusVisible = false;
+
+	expect(plugin()->getFrontend()->renderGroup(makeGroup()))->not->toContain('data-crfab-config');
 });
 
 test('puts a menu behind a main button that says what it opens', function () {
 	$group = createGroup(['buttons' => twoButtons(), 'appearance' => ['triggerIcon' => 'headset', 'triggerLabel' => 'Contact us', 'trigger' => 'hover']]);
 	$html = plugin()->getFrontend()->renderGroup($group);
 
-	expect($html)->toContain('<button type="button" class="crfab-button crfab-trigger" aria-expanded="false" aria-controls="crfab-items-' . $group->uid . '">')
+	expect($html)->toContain('<button type="button" id="crfab-trigger-' . $group->uid . '" class="crfab-button crfab-trigger" aria-expanded="false" aria-controls="crfab-items-' . $group->uid . '">')
 		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__open">' . plugin()->getIcons()->getSvg('headset'))
 		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__close">' . plugin()->getIcons()->getSvg('close'))
 		->and($html)->toContain('<span class="crfab-button__label">Contact us</span>')
-		->and(clientConfig($html))->toBe(['trigger' => 'hover']);
+		->and(clientConfig($html))->toBe(['trigger' => 'hover', 'skip' => 'Skip to: Contact us', 'clear' => true]);
+});
+
+test('names a stack as a group, and leaves the name of a menu to its main button', function () {
+	$frontend = plugin()->getFrontend();
+	$stack = $frontend->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['layout' => 'stack', 'triggerLabel' => 'Contact us']]));
+	$menu = $frontend->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]));
+
+	// Read out once either way: for a stack as the group its buttons are in, for a menu as its main button
+	expect($stack)->toMatch('/<div[^>]* role="group" aria-label="Contact us"/')
+		->and($menu)->not->toContain('role="group"')
+		->and($menu)->not->toContain('aria-label=')
+		->and($menu)->toContain('<span class="crfab-button__label">Contact us</span>');
 });
 
 test('names a group that has no label of its own', function () {
-	$html = plugin()->getFrontend()->renderGroup(makeGroup(['buttons' => twoButtons()]));
+	$frontend = plugin()->getFrontend();
+	$menu = $frontend->renderGroup(makeGroup(['buttons' => twoButtons()]));
+	$stack = $frontend->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['layout' => 'stack']]));
 
-	expect($html)->toContain('aria-label="Quick actions"')
-		->and($html)->toContain('<span class="crfab-button__label">Quick actions</span>');
+	expect($menu)->toContain('<span class="crfab-button__label">Quick actions</span>')
+		->and(clientConfig($menu)['skip'])->toBe('Skip to: Quick actions')
+		->and($stack)->toContain('aria-label="Quick actions"');
 });
 
 test('shows every button of a group that isn’t a menu, without a main button', function (array $config) {
@@ -204,10 +229,15 @@ test('tells the script what to wait for, and starts the group out hidden', funct
 				'timeZone' => Craft::$app->getTimeZone(),
 			],
 			'track' => 'cta_click',
+			'skip' => 'Skip to: Quick actions',
+			'clear' => true,
 		]);
 });
 
 test('tells the script when a group stays once the visitor has scrolled far enough', function () {
+	// What the rules say, without what every group gets from the settings
+	plugin()->getSettings()->skipLink = false;
+	plugin()->getSettings()->keepFocusVisible = false;
 	$frontend = plugin()->getFrontend();
 	$comesAndGoes = $frontend->getClientConfig(makeGroup(['rules' => ['scrollPercent' => 40]]));
 	$stays = $frontend->getClientConfig(makeGroup(['rules' => ['scrollPercent' => 40, 'hideOnScrollBack' => false]]));
@@ -217,6 +247,36 @@ test('tells the script when a group stays once the visitor has scrolled far enou
 	expect($comesAndGoes)->toBe(['scroll' => 40])
 		->and($stays)->toBe(['scroll' => 40, 'scrollOnce' => true])
 		->and($noDistance)->toBe([]);
+});
+
+test('tells the script what a group’s skip link says, and where it goes', function () {
+	$settings = plugin()->getSettings();
+	$frontend = plugin()->getFrontend();
+	$group = makeGroup(['buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]);
+
+	expect($frontend->getClientConfig($group))->toMatchArray(['skip' => 'Skip to: Contact us'])
+		->not->toHaveKey('skipTo');
+
+	// The site's own wording, which goes through the site's translations
+	$settings->skipLinkLabel = 'Jump to {label}';
+	$settings->skipLinkContainer = '.skip-links ul';
+
+	expect($frontend->getClientConfig($group))->toMatchArray(['skip' => 'Jump to Contact us', 'skipTo' => '.skip-links ul']);
+
+	$settings->skipLink = false;
+
+	expect($frontend->getClientConfig($group))->not->toHaveKey('skip')
+		->not->toHaveKey('skipTo');
+});
+
+test('tells the script to keep the focus clear of a group, unless told not to', function () {
+	$group = makeGroup();
+
+	expect(plugin()->getFrontend()->getClientConfig($group))->toHaveKey('clear', true);
+
+	plugin()->getSettings()->keepFocusVisible = false;
+
+	expect(plugin()->getFrontend()->getClientConfig($group))->not->toHaveKey('clear');
 });
 
 test('marks groups for one kind of device', function (string $devices, string $class) {
@@ -319,6 +379,30 @@ test('leaves the styling to the site when told to', function () {
 		->and($html)->toMatch('/<script[^>]+js\/app\.js/')
 		// Which devices a group is for is a rule, not a look, so that part stays
 		->and($html)->toContain('.crfab--desktop-only{display:none!important}');
+});
+
+test('gives the page what the skip links and the room at the bottom need, with or without the stylesheet', function (bool $includeCss) {
+	plugin()->getSettings()->includeCss = $includeCss;
+	createGroup();
+
+	$html = $this->get('/')->assertOk()->content;
+
+	// Out of sight until it has the focus, whoever styles it
+	expect($html)->toContain('.crfab-skip{position:fixed;top:12px;left:12px;z-index:2147483647}')
+		->and($html)->toContain('.crfab-skip:not(:focus){')
+		->and($html)->toContain('html.crfab-clear{scroll-padding-bottom:var(--crfab-scroll-padding,var(--crfab-clearance))}');
+})->with(['with the stylesheet' => true, 'without it' => false]);
+
+test('leaves out what the skip links and the room at the bottom need when they are off', function () {
+	plugin()->getSettings()->skipLink = false;
+	plugin()->getSettings()->keepFocusVisible = false;
+	createGroup();
+
+	$html = $this->get('/')->assertOk()->content;
+
+	expect($html)->toContain('data-crfab=')
+		->not->toContain('.crfab-skip')
+		->not->toContain('crfab-clear');
 });
 
 test('stays out of the control panel', function () {

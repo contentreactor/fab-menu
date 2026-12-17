@@ -222,16 +222,16 @@
 				fieldAttributes: {data: {'crfab-if': 'appearance[layout]=menu'}},
 			}) }}
 
+			{# For either layout: a stack has no main button, but screen readers and its skip link still need its name #}
 			{{ forms.textField({
 				label: appearance.getAttributeLabel('triggerLabel'),
-				instructions: 'Says what the main button is for, e.g. “Contact us”.'|t('fab-menu'),
+				instructions: 'What screen readers and the skip link call the group, and what the main button of a menu says, e.g. “Contact us”. Blank for “Quick actions”.'|t('fab-menu'),
 				id: 'triggerLabel',
 				name: 'triggerLabel',
 				value: appearance.triggerLabel,
 				maxlength: 100,
 				errors: appearance.getErrors('triggerLabel'),
 				fieldClass: 'width-100',
-				fieldAttributes: {data: {'crfab-if': 'appearance[layout]=menu'}},
 			}) }}
 
 			{% set triggerIconInput %}

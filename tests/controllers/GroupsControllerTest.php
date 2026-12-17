@@ -321,6 +321,25 @@ test('offers every position, and a distance only from the edges a position holds
 		->and($html)->toMatch('/id="appearance-offsetY-field"[^>]*data-crfab-if="appearance\[position\]=bottom-right\|bottom\|bottom-left\|top-right\|top\|top-left"/');
 });
 
+test('asks for the group’s label whatever its layout, as a stack needs a name as much as a menu', function () {
+	$html = getCp($this, 'fab-menu/groups/new')->assertOk()->content;
+
+	preg_match('/<div[^>]*id="appearance-triggerLabel-field"[^>]*>/', $html, $field);
+
+	expect($field[0] ?? '')->not->toBe('')
+		->not->toContain('data-crfab-if')
+		->and($html)->toContain('Group label');
+});
+
+test('shows a button’s default label where its label is blank', function () {
+	$group = createGroup(['buttons' => [['type' => 'email', 'value' => 'hello@example.com']]]);
+
+	$html = getCp($this, 'fab-menu/groups/' . $group->id)->assertOk()->content;
+
+	expect($html)->toMatch('/<input[^>]*name="buttons\[[^\]]+\]\[label\]"[^>]*placeholder="Send an email"/')
+		->and($html)->toContain('data-fallback="Send an email">Send an email</span>');
+});
+
 test('asks about scrolling back only where there is a scroll distance', function () {
 	$html = getCp($this, 'fab-menu/groups/new')->assertOk()->content;
 

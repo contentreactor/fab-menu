@@ -43,7 +43,8 @@ export function isAnimationField(name) {
 /**
  * Makes the groups under a root behave for a preview: their menus open on click whatever the group's own
  * setting, as a hover would close them the moment the pointer is back on the fields, and they stay open while
- * the rest of the screen is in use.
+ * the rest of the screen is in use. What a group does for the page it is on, a skip link and room at the bottom of
+ * the screen, is for the site's pages and not the control panel's.
  *
  * @param {ParentNode} root
  */
@@ -57,7 +58,13 @@ export function pinMenus(root) {
 			config = {}
 		}
 
-		group.dataset.crfabConfig = JSON.stringify({ ...config, trigger: 'click', sticky: true })
+		const pinned = { ...config, trigger: 'click', sticky: true }
+
+		for (const key of ['skip', 'skipTo', 'clear']) {
+			delete pinned[key]
+		}
+
+		group.dataset.crfabConfig = JSON.stringify(pinned)
 	}
 }
 

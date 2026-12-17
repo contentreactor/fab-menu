@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Models;
 
-use ContentReactor\FabMenu\Actions\ActionInterface;
+use ContentReactor\FabMenu\Actions\{
+	Action,
+	ActionInterface,
+};
 use ContentReactor\FabMenu\Helpers\Color;
 use ContentReactor\FabMenu\Plugin;
 use Craft;
@@ -89,11 +92,22 @@ class Button extends Model
 	}
 
 	/**
-	 * @return string The label, or the name of the action for buttons without one, so they are never nameless
+	 * @return string The label, or the action's own for buttons without one, so they are never nameless
 	 */
 	public function getDisplayLabel(): string
 	{
-		return $this->label !== '' ? $this->label : ($this->getAction()?->name() ?? '');
+		return $this->label !== '' ? $this->label : $this->getDefaultLabel();
+	}
+
+	/**
+	 * @return string What the button says when its label is blank: what its action does, e.g. “Send an email”. The
+	 *   name of an action that doesn't say, which is one that only implements {@see ActionInterface}.
+	 */
+	public function getDefaultLabel(): string
+	{
+		$action = $this->getAction();
+
+		return $action instanceof Action ? $action->defaultLabel() : ($action?->name() ?? '');
 	}
 
 	/**

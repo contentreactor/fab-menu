@@ -54,6 +54,14 @@ describe('initGroup', () => {
 		expect(initGroup(mountGroup({ menu: false })).menu).toBeNull()
 	})
 
+	test('gives the page a way to the group from the top, where its config asks for one', () => {
+		const instance = initGroup(mountGroup({ config: { skip: 'Skip to: Contact us' } }))
+
+		expect(instance.skipLink).toBe(document.body.firstElementChild)
+		expect(instance.skipLink.textContent).toBe('Skip to: Contact us')
+		expect(initGroup(mountGroup({ menu: false })).skipLink).toBeNull()
+	})
+
 	test('is the same group when asked twice, with its listeners on once', () => {
 		const group = mountGroup()
 		const handler = vi.fn()

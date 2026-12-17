@@ -245,6 +245,35 @@
 // Asking for attention
 @include attention;
 
+// The link at the start of the page that leads to a group, in the colors of the group's labels. Where it sits, and
+// that it only shows while it has the focus, is in a `<style>` element of its own, which pages get without this
+// stylesheet too.
+
+.crfab-skip {
+	padding: 10px 14px;
+	border-radius: var(--crfab-label-radius, 6px);
+	background: var(--crfab-label-bg, #111827);
+	color: var(--crfab-label-fg, #fff);
+	font:
+		600 14px/1.2 system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		'Helvetica Neue',
+		Arial,
+		sans-serif;
+	text-decoration: none;
+	box-shadow:
+		0 6px 16px rgba(0, 0, 0, 0.2),
+		0 2px 4px rgba(0, 0, 0, 0.12);
+
+	// Inside the link, which is all a page of any color has to show it against
+	&:focus-visible {
+		outline: 2px solid var(--crfab-label-fg, #fff);
+		outline-offset: -5px;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.crfab,
 	.crfab * {

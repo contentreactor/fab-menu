@@ -1,5 +1,31 @@
 # Release Notes for FAB Menu
 
+## 1.0.1 - 2026-12-17
+
+### Added
+- A skip link for each group, which shows only while it has the focus and takes keyboard users
+  straight to the group from the start of the page. It goes right after the site's own skip link, or
+  at the end of the list of skip links the new `skipLinkContainer` setting names. The new `skipLink`
+  and `skipLinkLabel` settings switch it off and change what it says.
+- Room at the bottom of the screen for the groups there, so that what the Tab key moves to doesn't
+  end up behind their buttons, and a scroll for what does all the same. A page that ends too soon for
+  that gets the room it lacks at its end, once the focus needs it. The new `keepFocusVisible` setting
+  switches it off, and `--crfab-scroll-padding` sets the room a page keeps.
+- The main button of a menu has an ID, `crfab-trigger-<the group's UID>`.
+- `Action::defaultLabel()`, for actions that say what a button without a label says on the site.
+
+### Changed
+- A menu is no longer a group with a name of its own for screen readers, which read its name twice:
+  once for the group and once for its main button. Stacks are still a group by that name.
+- A stack has a label too, for screen readers and its skip link: the field that was the main button
+  label is the group label now, and is there for either layout.
+- A button without a label says what pressing it does, like “Call” or “Send an email”, rather than
+  the name of its action. The label field shows it while it is blank.
+
+### Fixed
+- A menu closes when the Tab key leaves its last button for the browser itself, which is where the
+  focus goes from the end of a page.
+
 ## 1.0.0 - 2026-12-11
 
 ### Added

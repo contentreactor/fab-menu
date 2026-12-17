@@ -45,6 +45,85 @@ test('gives every action a name and an icon that exists', function () {
 	}
 });
 
+test('has buttons without a label say what pressing them does', function () {
+	$labels = array_map(
+		static fn(string $type): string => (new Button(['type' => $type]))->getDisplayLabel(),
+		array_keys(plugin()->getActions()->getAllActions()),
+	);
+
+	// The names of the ones that say it already, like “Back to top”, are their labels too
+	expect($labels)->toBe([
+		'Open the link', 'Call', 'Send an email', 'Send a text message', 'Chat on WhatsApp', 'Chat on Telegram',
+		'Chat on Messenger', 'Back to top', 'Share this page', 'Copy to clipboard', 'Print this page',
+	]);
+});
+
+test('says the default labels in the site’s language', function () {
+	$language = Craft::$app->language;
+	Craft::$app->language = 'de';
+
+	try {
+		expect((new Button(['type' => 'email']))->getDisplayLabel())->toBe('E-Mail schreiben')
+			->and((new Button(['type' => 'phone']))->getDisplayLabel())->toBe('Anrufen');
+	} finally {
+		Craft::$app->language = $language;
+	}
+});
+
+test('names a button after an action that only implements the interface', function () {
+	$pickup = new class implements ActionInterface {
+		public function handle(): string
+		{
+			return 'pickup';
+		}
+
+		public function name(): string
+		{
+			return 'Order for pickup';
+		}
+
+		public function category(): string
+		{
+			return 'Shop';
+		}
+
+		public function icon(): string
+		{
+			return 'cart';
+		}
+
+		public function valueField(): ?array
+		{
+			return null;
+		}
+
+		public function optionFields(): array
+		{
+			return [];
+		}
+
+		public function validate(Button $button): void
+		{
+		}
+
+		public function url(Button $button): ?string
+		{
+			return '/pickup';
+		}
+
+		public function attributes(Button $button): array
+		{
+			return [];
+		}
+	};
+
+	Event::on(Actions::class, Actions::EVENT_REGISTER_ACTIONS, function (RegisterActionsEvent $event) use ($pickup): void {
+		$event->actions[] = $pickup;
+	});
+
+	expect((new Button(['type' => 'pickup']))->getDisplayLabel())->toBe('Order for pickup');
+});
+
 test('links to full URLs as they are', function (string $value) {
 	expect(button('url', $value)->getUrl())->toBe($value);
 })->with([

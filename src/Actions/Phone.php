@@ -22,6 +22,11 @@ class Phone extends Action
 		return Craft::t(Plugin::HANDLE, 'Phone call');
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Call');
+	}
+
 	public function category(): string
 	{
 		return Craft::t(Plugin::HANDLE, 'Contact');

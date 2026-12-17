@@ -121,6 +121,36 @@ describe('Menu', () => {
 		expect(menu.isOpen()).toBe(true)
 	})
 
+	test('closes when the Tab key leaves its last button, which can be for the browser itself', () => {
+		const menu = new Menu(group)
+		const [first, last] = group.querySelectorAll('.crfab__items .crfab-button')
+		const tab = (button, shiftKey = false) =>
+			button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true }))
+
+		menu.open()
+		tab(first)
+		tab(last, true)
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+
+		// On to the next button, back to the one before, or another key altogether
+		expect(menu.isOpen()).toBe(true)
+
+		tab(last)
+
+		expect(menu.isOpen()).toBe(false)
+		expect(trigger.getAttribute('aria-expanded')).toBe('false')
+	})
+
+	test('stays open for the Tab key while it is told to', () => {
+		const menu = new Menu(group, { sticky: true })
+		const buttons = group.querySelectorAll('.crfab__items .crfab-button')
+
+		menu.open()
+		buttons[buttons.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+
+		expect(menu.isOpen()).toBe(true)
+	})
+
 	test('opens on hover for a mouse, and closes a moment after it has left', () => {
 		const menu = new Menu(group, { trigger: 'hover' })
 

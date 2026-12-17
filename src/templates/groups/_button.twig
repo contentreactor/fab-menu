@@ -32,7 +32,7 @@
 			<button type="button" class="crfab-card__move move icon" title="{{ 'Reorder'|t('app') }}" aria-label="{{ 'Reorder'|t('app') }}"></button>
 			<span class="crfab-card__icon" data-crfab-card-icon>{{ plugin.icons.getSvg(button.getIconHandle())|raw }}</span>
 			<button type="button" class="crfab-card__summary" aria-expanded="{{ expanded ? 'true' : 'false' }}">
-				<span class="crfab-card__title" data-crfab-card-title data-fallback="{{ action ? action.name() : button.type }}">{{ button.getDisplayLabel() ?: button.type }}</span>
+				<span class="crfab-card__title" data-crfab-card-title data-fallback="{{ button.getDefaultLabel() ?: button.type }}">{{ button.getDisplayLabel() ?: button.type }}</span>
 				<span class="crfab-card__meta light">{{ action ? action.name() : 'Missing action'|t('fab-menu') }}</span>
 			</button>
 			{{ forms.lightswitch({
@@ -63,12 +63,13 @@
 					inputAttributes: {data: {'crfab-type': true}},
 				}) }}
 
+				{# The placeholder is what the button says on the site while the label is blank #}
 				{{ forms.textField({
 					label: 'Label'|t('fab-menu'),
 					id: 'label',
 					name: 'label',
 					value: button.label,
-					placeholder: action ? action.name() : '',
+					placeholder: button.getDefaultLabel(),
 					maxlength: 100,
 					errors: button.getErrors('label'),
 					fieldClass: 'width-50',

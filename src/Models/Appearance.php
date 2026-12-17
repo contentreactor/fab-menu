@@ -87,7 +87,10 @@ class Appearance extends Model
 	/** The icon of the main button a menu sits behind */
 	public string $triggerIcon = 'chat';
 
-	/** The label of the main button, e.g. "Contact us" */
+	/**
+	 * The group's name on the site, e.g. "Contact us": what screen readers and its skip link call it, and the label
+	 * of its main button where it is a menu
+	 */
 	public string $triggerLabel = '';
 	public bool $shadow = true;
 	public int $zIndex = 99_999;
@@ -425,7 +428,7 @@ class Appearance extends Model
 			'labelBackgroundColor' => Craft::t(Plugin::HANDLE, 'Label color'),
 			'labelColor' => Craft::t(Plugin::HANDLE, 'Label text color'),
 			'triggerIcon' => Craft::t(Plugin::HANDLE, 'Main button icon'),
-			'triggerLabel' => Craft::t(Plugin::HANDLE, 'Main button label'),
+			'triggerLabel' => Craft::t(Plugin::HANDLE, 'Group label'),
 			'shadow' => Craft::t(Plugin::HANDLE, 'Drop shadow'),
 			'zIndex' => Craft::t(Plugin::HANDLE, 'Stacking order'),
 		];

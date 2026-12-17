@@ -96,7 +96,10 @@ more, say a reference tag to an entry that was deleted since, leaves its button 
 rather than showing it broken.
 
 A button wears its action's icon unless you pick another, from the 36 that ship with the plugin or
-from [your own](#icons), and its group's colors unless you give it its own.
+from [your own](#icons), and its group's colors unless you give it its own. One without a label says
+what pressing it does, in the site's language: “Call”, “Send an email”, “Chat on WhatsApp”, “Open
+the link” and so on, or the name of an action that says it already, like “Back to top”. The label
+field shows it while it is blank.
 
 ### Appearance
 
@@ -108,6 +111,8 @@ from [your own](#icons), and its group's colors unless you give it its own.
   [breakpoint](#settings), and the preview shows either screen.
 - **Layout**: a menu that opens from one main button, on click or on hover, or a stack that shows
   every button; either one vertical or horizontal
+- **Group label**: what screen readers and the [skip link](#keyboard-access) call the group, and what
+  the main button of a menu says. Blank for “Quick actions”, in the site's language.
 - **Buttons**: small, medium or large; circles, rounded squares or squares with sharp corners; with
   or without a shadow
 - **Labels**: shown on hover, always, or never (screen readers get them either way)
@@ -164,6 +169,30 @@ are cached along with it.
 Users who aren't admins need the **Access FAB Menu** permission to see the section, and can
 do everything in it once they have it. The plugin's settings are for admins, as always.
 
+### Keyboard access
+
+The groups are added at the end of the page, so the Tab key reaches them after everything else. The
+plugin makes up for that on every site it is on, without changes to the site's templates:
+
+- **A skip link for each group**, which shows only while it has the focus and takes the focus
+  straight to the group: to the main button of a menu, or to the first button of a stack. It says
+  “Skip to: …” with the group's name, in the site's language. It goes right after the site's own
+  skip link where the page starts with one (an in-page link like `#main` as the first thing the Tab
+  key reaches), and at the very start of the page otherwise. A [setting](#settings) names the site's
+  list of skip links instead, where the guess is wrong. The link is there while its group is: not on
+  the devices the group isn't for, and not while it waits for a delay, a scroll distance or its
+  opening hours.
+- **Room at the bottom of the screen** for the groups there, so that what the Tab key moves to doesn't
+  end up behind their buttons. The page's `scroll-padding-bottom` is as much as the group that needs
+  the most, and an element that is behind a group all the same, say one only partly out of sight, is
+  scrolled out from behind it. Where the page ends too soon for that, as it can for the last links
+  in a footer, it gets the room it lacks at its end: an empty `div.crfab-spacer` after everything
+  else. Only once the focus needs it, so the page looks as it always does to everyone else.
+- **Menus** open with Enter or Space, close with Escape, which hands the focus back to the main
+  button, and close as the focus leaves them, the Tab key past the last button included. Labels show
+  on keyboard focus as they do on hover. A menu's name is on its main button, and a stack's on the
+  group, so screen readers read each once.
+
 ## Settings
 
 **Settings** → **Plugins** → **FAB Menu**, or in `config/fab-menu.php`, which wins
@@ -179,6 +208,16 @@ return [
 	'includeCss' => true,
 	// The viewport width, in pixels, from which a screen counts as desktop
 	'mobileBreakpoint' => 768,
+	// A link at the start of the page that takes keyboard users straight to each group
+	'skipLink' => true,
+	// What the skip link says, with {label} for the group's name. Blank for "Skip to: {label}" in the
+	// site's language. Anything else goes through the site's translations.
+	'skipLinkLabel' => '',
+	// A CSS selector for the site's own list of skip links, e.g. '.skip-links ul'. Blank to go right after
+	// the site's first skip link, or at the very start of the page where it has none.
+	'skipLinkContainer' => '',
+	// Room at the bottom of the screen for the groups there, so focused elements don't end up behind them
+	'keepFocusVisible' => true,
 	// Push clicks on buttons to window.dataLayer, for Google Tag Manager and the like (Pro)
 	'trackClicks' => false,
 	// The name of the event that is pushed
@@ -269,6 +308,23 @@ it, the group has the class `crfab--directed`, and the buttons that move have `i
 as a run takes. An [effect that was registered](#animations) has no class. Its group names the
 keyframes in `--crfab-anim-name`.
 
+A [skip link](#keyboard-access) is an `a.crfab-skip`, in an `li.crfab-skip-item` where it goes in a
+list. It has its group's `--crfab-label-bg`, `--crfab-label-fg` and `--crfab-label-radius`, which the
+stylesheet colors it with. Where it sits, and that it only shows while it has the focus, is in a
+`<style>` element of its own that stays when `includeCss` is off, so a site that styles the link
+itself only needs to give it a look.
+
+The room at the bottom of the screen is in `--crfab-clearance` on the `<html>` element, which has the
+class `crfab-clear` while there is any, and the page's `scroll-padding-bottom` is that much. A site
+with something else at the bottom of the screen, like a cookie bar, can set its own amount in
+`--crfab-scroll-padding`:
+
+```css
+html {
+	--crfab-scroll-padding: calc(var(--crfab-clearance, 0px) + 64px);
+}
+```
+
 ## JavaScript
 
 The front end script is about 3 kB gzipped, has no dependencies, and is only loaded on pages that
@@ -354,7 +410,10 @@ Event::on(Actions::class, Actions::EVENT_REGISTER_ACTIONS, function(RegisterActi
 
 Actions can also have options of their own (`optionFields()`), validate what was entered
 (`validate()`) and add attributes to the button (`attributes()`).
-[`ActionInterface`](src/Actions/ActionInterface.php) has the details.
+[`ActionInterface`](src/Actions/ActionInterface.php) has the details. One that extends `Action` can
+also say what a button without a label says on the site (`defaultLabel()`), where its name doesn't
+say what pressing the button does: “Get directions” rather than “Directions”. Without it, and for an
+action that only implements the interface, that is the action's name.
 
 For a button that does something on the page instead of linking somewhere, extend `ScriptAction`,
 name a behavior, and register that behavior in the browser:

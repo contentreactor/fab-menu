@@ -52,6 +52,57 @@
 
 <hr>
 
+{# For keyboard users, who reach the groups last on the page #}
+{{ forms.lightswitchField({
+	label: settings.getAttributeLabel('skipLink'),
+	instructions: 'A link at the start of the page that takes keyboard users straight to the buttons, which they would otherwise reach last. It only shows while it has the focus.'|t('fab-menu'),
+	id: 'skipLink',
+	name: 'skipLink',
+	on: settings.skipLink,
+	toggle: 'skip-link',
+	disabled: 'skipLink' in overrides,
+	warning: _self.overridden('skipLink', overrides),
+	errors: settings.getErrors('skipLink'),
+}) }}
+
+<div id="skip-link"{% if not settings.skipLink %} class="hidden"{% endif %}>
+	{{ forms.textField({
+		label: settings.getAttributeLabel('skipLinkLabel'),
+		instructions: 'Blank for “Skip to: {label}”, in the language of the site. {label} stands for the name of the group, which is the label of its main button.'|t('fab-menu'),
+		id: 'skipLinkLabel',
+		name: 'skipLinkLabel',
+		value: settings.skipLinkLabel,
+		disabled: 'skipLinkLabel' in overrides,
+		warning: _self.overridden('skipLinkLabel', overrides),
+		errors: settings.getErrors('skipLinkLabel'),
+	}) }}
+
+	{{ forms.textField({
+		label: settings.getAttributeLabel('skipLinkContainer'),
+		instructions: 'A CSS selector for the site’s own list of skip links, like `.skip-links ul`. Blank to put it right after the site’s first skip link, or at the very start of the page where there is none.'|t('fab-menu'),
+		id: 'skipLinkContainer',
+		name: 'skipLinkContainer',
+		value: settings.skipLinkContainer,
+		class: 'code',
+		disabled: 'skipLinkContainer' in overrides,
+		warning: _self.overridden('skipLinkContainer', overrides),
+		errors: settings.getErrors('skipLinkContainer'),
+	}) }}
+</div>
+
+{{ forms.lightswitchField({
+	label: settings.getAttributeLabel('keepFocusVisible'),
+	instructions: 'Makes room at the bottom of the screen for the buttons there, so that what the Tab key moves to doesn’t end up behind them. A page that can’t scroll far enough for that gets the room at its end, once the focus needs it.'|t('fab-menu'),
+	id: 'keepFocusVisible',
+	name: 'keepFocusVisible',
+	on: settings.keepFocusVisible,
+	disabled: 'keepFocusVisible' in overrides,
+	warning: _self.overridden('keepFocusVisible', overrides),
+	errors: settings.getErrors('keepFocusVisible'),
+}) }}
+
+<hr>
+
 {# Pushing clicks to the data layer comes with Pro. Lite shows where it would be switched on, and keeps what is stored. #}
 {% set isPro = plugin.isPro() %}
 

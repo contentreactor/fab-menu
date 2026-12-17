@@ -22,6 +22,15 @@ abstract class Action implements ActionInterface
 		return 'link';
 	}
 
+	/**
+	 * @return string What a button says on the site when its label is blank: what pressing it does, as the name of
+	 *   an action doesn't always say. An action that has no method like this goes by its name.
+	 */
+	public function defaultLabel(): string
+	{
+		return $this->name();
+	}
+
 	public function optionFields(): array
 	{
 		return [];

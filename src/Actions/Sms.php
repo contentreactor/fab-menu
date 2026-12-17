@@ -22,6 +22,11 @@ class Sms extends Phone
 		return Craft::t(Plugin::HANDLE, 'Text message (SMS)');
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Send a text message');
+	}
+
 	public function icon(): string
 	{
 		return 'message';

@@ -23,10 +23,10 @@ export function mountGroup(options = {}) {
 
 	const wrapper = document.createElement('div')
 	wrapper.innerHTML = `
-		<div id="crfab-abc" class="crfab crfab--bottom-right ${menu ? 'crfab--menu' : 'crfab--stack'}" role="group" data-crfab="abc"${hidden ? ' hidden' : ''}>
+		<div id="crfab-abc" class="crfab crfab--bottom-right ${menu ? 'crfab--menu' : 'crfab--stack" role="group" aria-label="Contact us'}" data-crfab="abc"${hidden ? ' hidden' : ''}>
 			${
 				menu
-					? `<button type="button" class="crfab-button crfab-trigger" aria-expanded="false" aria-controls="crfab-items-abc">
+					? `<button type="button" id="crfab-trigger-abc" class="crfab-button crfab-trigger" aria-expanded="false" aria-controls="crfab-items-abc">
 						<span class="crfab-button__icon crfab-trigger__open"><svg></svg></span>
 						<span class="crfab-button__icon crfab-trigger__close"><svg></svg></span>
 						<span class="crfab-button__label">Contact us</span>

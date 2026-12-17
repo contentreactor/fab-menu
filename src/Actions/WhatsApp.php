@@ -22,6 +22,11 @@ class WhatsApp extends Action
 		return 'WhatsApp';
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Chat on WhatsApp');
+	}
+
 	public function category(): string
 	{
 		return Craft::t(Plugin::HANDLE, 'Contact');

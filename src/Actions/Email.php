@@ -23,6 +23,11 @@ class Email extends Action
 		return Craft::t(Plugin::HANDLE, 'Email');
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Send an email');
+	}
+
 	public function category(): string
 	{
 		return Craft::t(Plugin::HANDLE, 'Contact');

@@ -127,6 +127,8 @@ class Frontend extends Component
 			'trigger' => $group->isMenu() ? [
 				'attributes' => [
 					'type' => 'button',
+					// Where the group's skip link leads
+					'id' => 'crfab-trigger-' . $key,
 					'class' => ['crfab-button', 'crfab-trigger'],
 					'aria' => [
 						'expanded' => 'false',
@@ -154,7 +156,7 @@ class Frontend extends Component
 	}
 
 	/**
-	 * Registers the stylesheet and the script the groups need, and the bit of CSS that depends on a setting.
+	 * Registers the stylesheet and the script the groups need, and the bits of CSS that depend on the settings.
 	 */
 	public function registerAssets(): void
 	{
@@ -178,6 +180,27 @@ class Frontend extends Component
 			[],
 			'crfab-devices',
 		);
+
+		// What the script adds to the page works without the stylesheet too: a skip link that is out of sight
+		// until it has the focus, and the room the groups need at the bottom of the screen. The skip link's look
+		// is in the stylesheet.
+		if ($settings->skipLink) {
+			$view->registerCss(
+				'.crfab-skip{position:fixed;top:12px;left:12px;z-index:2147483647}' .
+				'.crfab-skip:not(:focus){width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}' .
+				'.crfab-skip[hidden]{display:none}',
+				[],
+				'crfab-skip',
+			);
+		}
+
+		if ($settings->keepFocusVisible) {
+			$view->registerCss(
+				'html.crfab-clear{scroll-padding-bottom:var(--crfab-scroll-padding,var(--crfab-clearance))}',
+				[],
+				'crfab-clear',
+			);
+		}
 	}
 
 	/**
@@ -285,6 +308,20 @@ class Frontend extends Component
 			$config['track'] = $settings->dataLayerEvent;
 		}
 
+		// For keyboard users, who come to the groups last: a way to them from the top of the page, and room for them
+		// at the bottom of the screen
+		if ($settings->skipLink) {
+			$config['skip'] = $settings->getSkipLinkText($this->getGroupLabel($group));
+
+			if ($settings->skipLinkContainer !== '') {
+				$config['skipTo'] = $settings->skipLinkContainer;
+			}
+		}
+
+		if ($settings->keepFocusVisible) {
+			$config['clear'] = true;
+		}
+
 		return $config;
 	}
 
@@ -321,10 +358,14 @@ class Frontend extends Component
 				$appearance->shadow ? 'crfab--shadow' : null,
 				$rules->getDevices() !== Device::All ? 'crfab--' . $rules->getDevices()->value . '-only' : null,
 			])),
-			'role' => 'group',
-			'aria' => [
-				'label' => $this->getGroupLabel($group),
-			],
+			// A stack is a group of buttons by that name. A menu has its name on its main button, and would have it
+			// read out twice if the group had it too.
+			...($group->isMenu() ? [] : [
+				'role' => 'group',
+				'aria' => [
+					'label' => $this->getGroupLabel($group),
+				],
+			]),
 			'style' => [
 				'--crfab-bg' => $appearance->backgroundColor,
 				'--crfab-fg' => $appearance->iconColor,
@@ -395,7 +436,8 @@ class Frontend extends Component
 	}
 
 	/**
-	 * @return string What the group is called on the page: the label of its main button, or a generic name
+	 * @return string What the group is called on the page: its label, which a menu's main button shows, or a generic
+	 *   name
 	 */
 	private function getGroupLabel(Group $group): string
 	{

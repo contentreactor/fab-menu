@@ -31,6 +31,11 @@ class Url extends Action
 		return Craft::t(Plugin::HANDLE, 'Link');
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Open the link');
+	}
+
 	public function valueField(): ?array
 	{
 		return [

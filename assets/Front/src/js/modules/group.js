@@ -1,9 +1,11 @@
-// One group on the page: its menu, its buttons' behaviors, and when it shows.
+// One group on the page: its menu, its buttons' behaviors, when it shows, and how the keyboard gets to it.
 
 import { runAction } from './actions.js'
 import { direct } from './attention.js'
+import { keepClear } from './clear.js'
 import { Menu } from './menu.js'
 import { reveal } from './reveal.js'
+import { skipLink } from './skip.js'
 
 /**
  * @param {HTMLElement} group
@@ -51,7 +53,8 @@ export function track(button, group, config, win = window) {
  *
  * @param {HTMLElement} group
  * @param {{win?: Window, now?: () => Date}} [env] Stand-ins for the tests
- * @returns {{group: HTMLElement, config: object, menu: Menu|null, update: () => void, attention: object|null}}
+ * @returns {{group: HTMLElement, config: object, menu: Menu|null, update: () => void, attention: object|null,
+ *   skipLink: HTMLAnchorElement|null}}
  */
 export function initGroup(group, env = {}) {
 	if (group.crfab) {
@@ -98,10 +101,14 @@ export function initGroup(group, env = {}) {
 		menu,
 		update: reveal(group, config, env),
 		attention: null,
+		skipLink: null,
 	}
 
-	// Once it's settled whether the group is on the screen, which is what its animation goes by
+	// Once it's settled whether the group is on the screen, which is what its animation goes by, and what its skip
+	// link and the room it needs at the bottom of the screen go by
 	group.crfab.attention = direct(group, config, env)
+	group.crfab.skipLink = skipLink(group, config)
+	keepClear(group, config, env)
 
 	return group.crfab
 }

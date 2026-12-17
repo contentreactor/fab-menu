@@ -358,6 +358,6 @@ test('ignores posted values that aren’t the text a field holds', function () {
 });
 
 test('names a button after its action until it has a label', function () {
-	expect((new Button(['type' => 'phone']))->getDisplayLabel())->toBe('Phone call')
+	expect((new Button(['type' => 'phone']))->getDisplayLabel())->toBe('Call')
 		->and((new Button(['type' => 'phone', 'label' => 'Call us']))->getDisplayLabel())->toBe('Call us');
 });

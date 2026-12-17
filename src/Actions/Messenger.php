@@ -22,6 +22,11 @@ class Messenger extends Telegram
 		return 'Messenger';
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Chat on Messenger');
+	}
+
 	public function icon(): string
 	{
 		return 'messenger';

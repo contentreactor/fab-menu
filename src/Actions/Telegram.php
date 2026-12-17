@@ -22,6 +22,11 @@ class Telegram extends Action
 		return 'Telegram';
 	}
 
+	public function defaultLabel(): string
+	{
+		return Craft::t(Plugin::HANDLE, 'Chat on Telegram');
+	}
+
 	public function category(): string
 	{
 		return Craft::t(Plugin::HANDLE, 'Contact');

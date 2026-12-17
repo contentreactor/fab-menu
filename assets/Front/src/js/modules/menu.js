@@ -44,6 +44,15 @@ export class Menu {
 					this.close()
 				}
 			})
+
+			// Tabbing on from the last button leaves the menu too. A group is the last thing on the page, so the
+			// focus usually goes on to the browser itself, which the focusout above can't tell from a switch to
+			// another window.
+			group.addEventListener('keydown', event => {
+				if (event.key === 'Tab' && !event.shiftKey && this.isOpen() && event.target === this.lastButton()) {
+					this.close()
+				}
+			})
 		}
 
 		if (config.trigger === 'hover') {
@@ -66,6 +75,15 @@ export class Menu {
 
 	isOpen() {
 		return this.group.classList.contains('is-open')
+	}
+
+	/**
+	 * @returns {HTMLElement|null} The last of the buttons the menu opens
+	 */
+	lastButton() {
+		const buttons = this.items.querySelectorAll('.crfab-button')
+
+		return buttons.length ? buttons[buttons.length - 1] : null
 	}
 
 	open() {
