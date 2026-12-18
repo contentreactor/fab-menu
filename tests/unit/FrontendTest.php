@@ -124,9 +124,12 @@ test('names a group that has no label of its own', function () {
 	$frontend = plugin()->getFrontend();
 	$menu = $frontend->renderGroup(makeGroup(['buttons' => twoButtons()]));
 	$stack = $frontend->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['layout' => 'stack']]));
+	// Nor a title, which the skip link would go by first
+	$untitled = makeGroup(['name' => '', 'buttons' => twoButtons()]);
 
 	expect($menu)->toContain('<span class="crfab-button__label">Quick actions</span>')
-		->and($stack)->toContain('aria-label="Quick actions"');
+		->and($stack)->toContain('aria-label="Quick actions"')
+		->and($frontend->getSkipLinkText($untitled))->toBe('Skip to: Quick actions');
 });
 
 test('shows every button of a group that isn’t a menu, without a main button', function (array $config) {
@@ -264,13 +267,14 @@ test('gives each group a skip link that says “Skip to:” and the group’s ti
 
 	expect($frontend->getSkipLinkText($contact))->toBe('Skip to: Contact us');
 
-	// In the site's language
+	// In the site's language, with the title as the site translates it, or as it is where the site doesn't
 	$contact->name = 'Contact Buttons';
 	$language = Craft::$app->language;
 	Craft::$app->language = 'de';
 
 	try {
-		expect($frontend->getSkipLinkText($contact))->toBe('Direkt zu: Contact Buttons');
+		expect($frontend->getSkipLinkText($contact))->toBe('Direkt zu: Kontakt-Buttons')
+			->and($frontend->getSkipLinkText($top))->toBe('Direkt zu: Back to top');
 	} finally {
 		Craft::$app->language = $language;
 	}

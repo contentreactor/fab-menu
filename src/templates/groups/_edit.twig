@@ -38,7 +38,7 @@
 	{{ forms.textField({
 		first: true,
 		label: 'Name'|t('fab-menu'),
-		instructions: 'What the group is called in the control panel. Visitors don’t see it.'|t('fab-menu'),
+		instructions: 'What the group is called in the control panel. On the site, its skip link says “Skip to:” and this name, which goes through the site’s translations.'|t('fab-menu'),
 		id: 'name',
 		name: 'name',
 		value: group.name,
@@ -222,10 +222,10 @@
 				fieldAttributes: {data: {'crfab-if': 'appearance[layout]=menu'}},
 			}) }}
 
-			{# For either layout: a stack has no main button, but screen readers and its skip link still need its name #}
+			{# For either layout: a stack has no main button, but screen readers still need its name #}
 			{{ forms.textField({
 				label: appearance.getAttributeLabel('triggerLabel'),
-				instructions: 'What screen readers and the skip link call the group, and what the main button of a menu says, e.g. “Contact us”. Blank for “Quick actions”.'|t('fab-menu'),
+				instructions: 'What screen readers call the group, and what the main button of a menu says, e.g. “Contact us”. Blank for “Quick actions”.'|t('fab-menu'),
 				id: 'triggerLabel',
 				name: 'triggerLabel',
 				value: appearance.triggerLabel,

@@ -88,8 +88,8 @@ class Appearance extends Model
 	public string $triggerIcon = 'chat';
 
 	/**
-	 * The group's name on the site, e.g. "Contact us": what screen readers and its skip link call it, and the label
-	 * of its main button where it is a menu
+	 * The group's name on the site, e.g. "Contact us": what screen readers call it, and the label of its main button
+	 * where it is a menu. Its skip link goes by the group's own name, and only by this where the group has none.
 	 */
 	public string $triggerLabel = '';
 	public bool $shadow = true;

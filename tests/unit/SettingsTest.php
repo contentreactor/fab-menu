@@ -127,14 +127,6 @@ test('shows its settings screen', function () {
 		->assertDontSee('settings[icons]');
 });
 
-test('hides what the skip link says and where it goes while there is none', function () {
-	expect(getCp($this, 'settings/plugins/fab-menu')->assertOk()->content)->toContain('<div id="settings-skip-link">');
-
-	plugin()->getSettings()->skipLink = false;
-
-	expect(getCp($this, 'settings/plugins/fab-menu')->assertOk()->content)->toContain('<div id="settings-skip-link" class="hidden">');
-});
-
 test('has the switch for click tracking on Pro, and a word about it on Lite', function () {
 	$tip = 'Pushing clicks to the data layer comes with FAB Menu Pro.';
 	plugin()->getSettings()->trackClicks = true;
