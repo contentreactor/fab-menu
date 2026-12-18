@@ -86,7 +86,7 @@ test('leaves out what a group doesn’t have', function () {
 
 	expect($html)->toContain('class="crfab crfab--bottom-right crfab--stack crfab--vertical crfab--labels-hover"')
 		// Only what every group gets from the settings
-		->and(clientConfig($html))->toBe(['skip' => 'Skip to: Quick actions', 'clear' => true])
+		->and(clientConfig($html))->toBe(['skip' => 'Skip to: Contact', 'clear' => true])
 		->and($html)->not->toMatch('/<div[^>]* hidden/');
 });
 
@@ -105,7 +105,7 @@ test('puts a menu behind a main button that says what it opens', function () {
 		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__open">' . plugin()->getIcons()->getSvg('headset'))
 		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__close">' . plugin()->getIcons()->getSvg('close'))
 		->and($html)->toContain('<span class="crfab-button__label">Contact us</span>')
-		->and(clientConfig($html))->toBe(['trigger' => 'hover', 'skip' => 'Skip to: Contact us', 'clear' => true]);
+		->and(clientConfig($html))->toBe(['trigger' => 'hover', 'skip' => 'Skip to: Contact', 'clear' => true]);
 });
 
 test('names a stack as a group, and leaves the name of a menu to its main button', function () {
@@ -124,10 +124,12 @@ test('names a group that has no label of its own', function () {
 	$frontend = plugin()->getFrontend();
 	$menu = $frontend->renderGroup(makeGroup(['buttons' => twoButtons()]));
 	$stack = $frontend->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['layout' => 'stack']]));
+	// Nor a title, which the skip link would go by first
+	$untitled = makeGroup(['name' => '', 'buttons' => twoButtons()]);
 
 	expect($menu)->toContain('<span class="crfab-button__label">Quick actions</span>')
-		->and(clientConfig($menu)['skip'])->toBe('Skip to: Quick actions')
-		->and($stack)->toContain('aria-label="Quick actions"');
+		->and($stack)->toContain('aria-label="Quick actions"')
+		->and($frontend->getSkipLinkText($untitled))->toBe('Skip to: Quick actions');
 });
 
 test('shows every button of a group that isn’t a menu, without a main button', function (array $config) {
@@ -229,7 +231,7 @@ test('tells the script what to wait for, and starts the group out hidden', funct
 				'timeZone' => Craft::$app->getTimeZone(),
 			],
 			'track' => 'cta_click',
-			'skip' => 'Skip to: Quick actions',
+			'skip' => 'Skip to: Contact',
 			'clear' => true,
 		]);
 });
@@ -249,24 +251,37 @@ test('tells the script when a group stays once the visitor has scrolled far enou
 		->and($noDistance)->toBe([]);
 });
 
-test('tells the script what a group’s skip link says, and where it goes', function () {
+test('gives each group a skip link that says “Skip to:” and the group’s title', function () {
 	$settings = plugin()->getSettings();
 	$frontend = plugin()->getFrontend();
-	$group = makeGroup(['buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]);
+	$contact = makeGroup(['name' => 'Contact Buttons', 'buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]);
+	$top = makeGroup(['name' => ' Back to top ', 'appearance' => ['layout' => 'stack']]);
 
-	expect($frontend->getClientConfig($group))->toMatchArray(['skip' => 'Skip to: Contact us'])
-		->not->toHaveKey('skipTo');
+	// The title the group has in the control panel, not the label of its main button
+	expect($frontend->getClientConfig($contact))->toMatchArray(['skip' => 'Skip to: Contact Buttons'])
+		->not->toHaveKey('skipTo')
+		->and($frontend->getSkipLinkText($top))->toBe('Skip to: Back to top');
 
-	// The site's own wording, which goes through the site's translations
-	$settings->skipLinkLabel = 'Jump to {label}';
-	$settings->skipLinkContainer = '.skip-links ul';
+	// A group without a title goes by its main button's label
+	$contact->name = '';
 
-	expect($frontend->getClientConfig($group))->toMatchArray(['skip' => 'Jump to Contact us', 'skipTo' => '.skip-links ul']);
+	expect($frontend->getSkipLinkText($contact))->toBe('Skip to: Contact us');
+
+	// In the site's language, with the title as the site translates it, or as it is where the site doesn't
+	$contact->name = 'Contact Buttons';
+	$language = Craft::$app->language;
+	Craft::$app->language = 'de';
+
+	try {
+		expect($frontend->getSkipLinkText($contact))->toBe('Direkt zu: Kontakt-Buttons')
+			->and($frontend->getSkipLinkText($top))->toBe('Direkt zu: Back to top');
+	} finally {
+		Craft::$app->language = $language;
+	}
 
 	$settings->skipLink = false;
 
-	expect($frontend->getClientConfig($group))->not->toHaveKey('skip')
-		->not->toHaveKey('skipTo');
+	expect($frontend->getClientConfig($contact))->not->toHaveKey('skip');
 });
 
 test('tells the script to keep the focus clear of a group, unless told not to', function () {

@@ -29,18 +29,6 @@ class Settings extends Model
 	public bool $skipLink = true;
 
 	/**
-	 * What the skip link says, with `{label}` for the group's name. Blank for the plugin's own wording, in the
-	 * site's language. Anything else goes through the site's translations.
-	 */
-	public string $skipLinkLabel = '';
-
-	/**
-	 * A CSS selector for the site's own list of skip links, which the plugin's go at the end of. Blank to go right
-	 * after the site's first skip link, or at the very start of the page where it has none.
-	 */
-	public string $skipLinkContainer = '';
-
-	/**
 	 * Whether the page keeps room at the bottom of the screen for the groups there, so that what the Tab key moves
 	 * to doesn't end up behind their buttons. A page that can't scroll far enough for that gets the room at its end,
 	 * once the focus needs it.
@@ -76,29 +64,15 @@ class Settings extends Model
 	protected function defineRules(): array
 	{
 		return [
-			[['dataLayerEvent', 'iconsPath', 'skipLinkLabel', 'skipLinkContainer'], 'trim'],
+			[['dataLayerEvent', 'iconsPath'], 'trim'],
 			[['autoInject', 'includeCss', 'skipLink', 'keepFocusVisible', 'trackClicks'], 'boolean'],
 			[['mobileBreakpoint'], 'integer', 'min' => 320, 'max' => 2_560],
-			[['skipLinkLabel', 'skipLinkContainer'], 'string', 'max' => 255],
 			[['dataLayerEvent'], 'required'],
 			[['dataLayerEvent'], 'match', 'pattern' => '/^[A-Za-z][A-Za-z0-9_.\-]*$/'],
 			[['dataLayerEvent'], 'string', 'max' => 100],
 			[['iconsPath'], 'string', 'max' => 255],
 			[['iconsPath'], 'validateIconsPath'],
 		];
-	}
-
-	/**
-	 * @param string $label The name of the group the link leads to
-	 * @return string What a group's skip link says
-	 */
-	public function getSkipLinkText(string $label): string
-	{
-		$text = trim($this->skipLinkLabel);
-
-		return $text !== ''
-			? Craft::t('site', $text, ['label' => $label])
-			: Craft::t(Plugin::HANDLE, 'Skip to: {label}', ['label' => $label]);
 	}
 
 	public function validateIconsPath(string $attribute): void
@@ -118,8 +92,6 @@ class Settings extends Model
 			'includeCss' => Craft::t(Plugin::HANDLE, 'Load the stylesheet'),
 			'mobileBreakpoint' => Craft::t(Plugin::HANDLE, 'Desktop starts at'),
 			'skipLink' => Craft::t(Plugin::HANDLE, 'Add a skip link'),
-			'skipLinkLabel' => Craft::t(Plugin::HANDLE, 'Skip link text'),
-			'skipLinkContainer' => Craft::t(Plugin::HANDLE, 'Skip link container'),
 			'keepFocusVisible' => Craft::t(Plugin::HANDLE, 'Keep focused elements clear of the buttons'),
 			'trackClicks' => Craft::t(Plugin::HANDLE, 'Push clicks to the data layer'),
 			'dataLayerEvent' => Craft::t(Plugin::HANDLE, 'Data layer event'),
