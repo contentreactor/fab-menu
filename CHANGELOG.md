@@ -1,10 +1,10 @@
 # Release Notes for FAB Menu
 
-## 1.0.1 - 2026-12-17
+## 1.1.0 - 2026-12-18
 
 ### Added
 - A skip link for each group, which shows only while it has the focus and takes keyboard users
-  straight to the group from the start of the page. It says “Skip to:” and the group's title, in the
+  straight to the group from the start of the page. It says “Skip to:” and the group's name, in the
   site's language, and finds its place by itself: right after the site's own skip links, or at the
   very start of the page where there are none. The new `skipLink` setting switches it off.
 - Room at the bottom of the screen for the groups there, so that what the Tab key moves to doesn't
@@ -17,8 +17,11 @@
 ### Changed
 - A menu is no longer a group with a name of its own for screen readers, which read its name twice:
   once for the group and once for its main button. Stacks are still a group by that name.
-- A stack has a label too, for screen readers and its skip link: the field that was the main button
-  label is the group label now, and is there for either layout.
+- A stack has a label too, for screen readers: the field that was the main button label is the group
+  label now, and is there for either layout.
+- A group's name is no longer only for the control panel: its skip link says it on the site, through
+  the site's own translations. A name meant only for the people who edit the groups may want another
+  look.
 - A button without a label says what pressing it does, like “Call” or “Send an email”, rather than
   the name of its action. The label field shows it while it is blank.
 
