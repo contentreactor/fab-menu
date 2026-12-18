@@ -311,11 +311,7 @@ class Frontend extends Component
 		// For keyboard users, who come to the groups last: a way to them from the top of the page, and room for them
 		// at the bottom of the screen
 		if ($settings->skipLink) {
-			$config['skip'] = $settings->getSkipLinkText($this->getGroupLabel($group));
-
-			if ($settings->skipLinkContainer !== '') {
-				$config['skipTo'] = $settings->skipLinkContainer;
-			}
+			$config['skip'] = $this->getSkipLinkText($group);
 		}
 
 		if ($settings->keepFocusVisible) {
@@ -433,6 +429,18 @@ class Frontend extends Component
 		}
 
 		return $attributes;
+	}
+
+	/**
+	 * @return string What the group's skip link says: “Skip to:” and the group's title, in the site's language. The
+	 *   title goes through the site's translations, and a group without one goes by the label of its main button.
+	 */
+	public function getSkipLinkText(Group $group): string
+	{
+		$name = trim($group->name);
+		$label = $name !== '' ? Craft::t('site', $name) : $this->getGroupLabel($group);
+
+		return Craft::t(Plugin::HANDLE, 'Skip to: {label}', ['label' => $label]);
 	}
 
 	/**

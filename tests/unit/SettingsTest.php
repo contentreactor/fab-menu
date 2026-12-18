@@ -11,8 +11,6 @@ test('adds the buttons to every page with the plugin’s stylesheet by default',
 		->and($settings->includeCss)->toBeTrue()
 		->and($settings->mobileBreakpoint)->toBe(768)
 		->and($settings->skipLink)->toBeTrue()
-		->and($settings->skipLinkLabel)->toBe('')
-		->and($settings->skipLinkContainer)->toBe('')
 		->and($settings->keepFocusVisible)->toBeTrue()
 		->and($settings->trackClicks)->toBeFalse()
 		->and($settings->dataLayerEvent)->toBe('fab_click')
@@ -20,30 +18,28 @@ test('adds the buttons to every page with the plugin’s stylesheet by default',
 		->and($settings->validate())->toBeTrue();
 });
 
-test('says what a skip link says, in its own words or the site’s', function () {
-	$settings = new Settings();
-
-	expect($settings->getSkipLinkText('Contact us'))->toBe('Skip to: Contact us');
-
-	$settings->skipLinkLabel = ' Straight to {label} ';
-
-	expect($settings->getSkipLinkText('Contact us'))->toBe('Straight to Contact us');
-});
-
 test('takes the skip link settings the settings screen posts', function () {
 	$settings = new Settings();
 	$settings->setAttributes([
 		'skipLink' => '',
-		'skipLinkLabel' => ' Go to {label} ',
-		'skipLinkContainer' => ' .skip-links ul ',
 		'keepFocusVisible' => '',
 	], false);
 
 	expect($settings->validate())->toBeTrue()
 		->and($settings->skipLink)->toBeFalse()
-		->and($settings->skipLinkLabel)->toBe('Go to {label}')
-		->and($settings->skipLinkContainer)->toBe('.skip-links ul')
 		->and($settings->keepFocusVisible)->toBeFalse();
+});
+
+test('ignores the skip link text and container that sites may still have stored', function () {
+	$settings = new Settings();
+	$settings->setAttributes([
+		'skipLinkLabel' => 'Skip to {Contact Buttons}',
+		'skipLinkContainer' => '.skip-links ul',
+	], false);
+
+	expect($settings->validate())->toBeTrue()
+		->and($settings->hasProperty('skipLinkLabel'))->toBeFalse()
+		->and($settings->hasProperty('skipLinkContainer'))->toBeFalse();
 });
 
 test('takes what the settings screen posts', function () {
@@ -122,8 +118,8 @@ test('shows its settings screen', function () {
 		->assertSee('name="settings[autoInject]"')
 		->assertSee('name="settings[mobileBreakpoint]"')
 		->assertSee('name="settings[skipLink]"')
-		->assertSee('name="settings[skipLinkLabel]"')
-		->assertSee('name="settings[skipLinkContainer]"')
+		->assertDontSee('name="settings[skipLinkLabel]"')
+		->assertDontSee('name="settings[skipLinkContainer]"')
 		->assertSee('name="settings[keepFocusVisible]"')
 		->assertSee('name="settings[dataLayerEvent]"')
 		->assertSee('id="settings-iconsPath-field"')

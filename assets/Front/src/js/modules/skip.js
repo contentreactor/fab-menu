@@ -8,12 +8,12 @@ const LOOKS = ['--crfab-label-bg', '--crfab-label-fg', '--crfab-label-radius']
 
 /**
  * Gives a group its skip link, where its config asks for one. It leads to the main button of a menu, or to the first
- * button of a stack. It goes at the end of the site's own list of skip links where the config names one, right
- * after the site's first skip link where the page starts with one, and at the very start of the page otherwise.
- * The links of several groups follow each other in the order of the groups.
+ * button of a stack. Where it goes is worked out from the page: right after the site's own skip links where the page
+ * starts with some, and at the very start of the page otherwise. The links of several groups follow each other in
+ * the order of the groups.
  *
  * @param {HTMLElement} group
- * @param {{skip?: string, skipTo?: string}} config
+ * @param {{skip?: string}} config What the link says
  * @returns {HTMLAnchorElement|null}
  */
 export function skipLink(group, config) {
@@ -83,7 +83,7 @@ export function skipLink(group, config) {
 		doc.getElementById(target.id)?.focus()
 	})
 
-	place(link, doc, config.skipTo)
+	place(link, doc)
 
 	return link
 }
@@ -91,59 +91,67 @@ export function skipLink(group, config) {
 /**
  * @param {HTMLAnchorElement} link
  * @param {Document} doc
- * @param {string} [selector] The site's own list of skip links
  */
-function place(link, doc, selector) {
-	const container = find(doc, selector)
+function place(link, doc) {
+	const ours = doc.querySelectorAll('.crfab-skip')
 
-	if (container) {
-		container.append(/^(UL|OL)$/.test(container.tagName) ? item(link, doc) : link)
+	if (ours.length) {
+		after(ours[ours.length - 1], link, doc)
 
 		return
 	}
 
-	const ours = doc.querySelectorAll('.crfab-skip')
-	const first = firstFocusable(doc)
+	const theirs = siteSkipLinks(doc)
 
-	if (ours.length) {
-		after(ours[ours.length - 1], link, doc)
-	} else if (first && isSkipLink(first)) {
-		after(first, link, doc)
+	if (theirs.length) {
+		after(theirs[theirs.length - 1], link, doc)
 	} else {
 		doc.body.prepend(link)
 	}
 }
 
 /**
- * @returns {Element|null} What the selector finds, if anything, and if it is a selector at all
+ * The site's own skip links: the in-page links the Tab key reaches first, one after the other, as long as they sit
+ * together, side by side or in one list. A page whose first stop is anything else has none.
+ *
+ * @returns {HTMLAnchorElement[]}
  */
-function find(doc, selector) {
-	if (!selector) {
-		return null
+function siteSkipLinks(doc) {
+	const links = []
+
+	for (const element of focusables(doc)) {
+		if (!isSkipLink(element) || (links.length && home(element) !== home(links[0]))) {
+			break
+		}
+
+		links.push(element)
 	}
 
-	try {
-		return doc.querySelector(selector)
-	} catch {
-		return null
-	}
+	return links
 }
 
 /**
- * @returns {Element|null} The first element on the page the Tab key stops at
+ * @returns {Element|null} Where a skip link sits with the others: its list, where it is in one, or its parent
  */
-function firstFocusable(doc) {
+function home(link) {
+	const parent = link.parentElement
+
+	return parent && parent.tagName === 'LI' ? parent.parentElement : parent
+}
+
+/**
+ * @returns {Generator<Element>} What the Tab key stops at on the page, in the order of the markup
+ */
+function* focusables(doc) {
 	for (const element of doc.body.querySelectorAll(FOCUSABLE)) {
 		if (
 			!element.matches('[tabindex^="-"], :disabled') &&
 			!element.closest('[hidden], [inert]') &&
 			!element.closest('.crfab')
 		) {
-			return element
+			yield element
 		}
 	}
-
-	return null
 }
 
 /**

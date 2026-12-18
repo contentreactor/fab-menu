@@ -76,7 +76,20 @@ describe('skipLink', () => {
 		])
 	})
 
-	test('goes in an item of its own where the site’s skip links are a list', () => {
+	test('goes after the last of the site’s skip links, where it has several side by side', () => {
+		page(
+			'<div class="skip-links"><a href="#main">Skip to content</a><a href="#nav">Skip to navigation</a></div>' +
+				'<header><a href="/">Home</a></header>',
+		)
+		const group = mountGroup()
+
+		const link = skipLink(group, config)
+
+		expect(document.querySelector('.skip-links').lastElementChild).toBe(link)
+		expect(tabOrder().slice(0, 4)).toEqual(['Skip to content', 'Skip to navigation', 'Skip to: Contact us', 'Home'])
+	})
+
+	test('goes at the end of the site’s list of skip links, in an item of its own', () => {
 		page(
 			'<nav><ul class="skip"><li><a href="#main">Skip to content</a></li><li><a href="#nav">Skip to navigation</a></li></ul></nav>',
 		)
@@ -86,9 +99,21 @@ describe('skipLink', () => {
 
 		expect(document.querySelector('.skip').innerHTML).toBe(
 			'<li><a href="#main">Skip to content</a></li>' +
-				'<li class="crfab-skip-item"><a class="crfab-skip" href="#crfab-trigger-abc">Skip to: Contact us</a></li>' +
-				'<li><a href="#nav">Skip to navigation</a></li>',
+				'<li><a href="#nav">Skip to navigation</a></li>' +
+				'<li class="crfab-skip-item"><a class="crfab-skip" href="#crfab-trigger-abc">Skip to: Contact us</a></li>',
 		)
+	})
+
+	test('stops at the site’s skip links, and not at the in-page links that follow them elsewhere', () => {
+		page(
+			'<a class="skip-link" href="#main">Skip to content</a>' +
+				'<nav><a href="#program">Program</a><a href="#tickets">Tickets</a></nav><main id="main"></main>',
+		)
+		const group = mountGroup()
+
+		skipLink(group, config)
+
+		expect(tabOrder().slice(0, 3)).toEqual(['Skip to content', 'Skip to: Contact us', 'Program'])
 	})
 
 	test('doesn’t take what only looks like a skip link for one', () => {
@@ -102,37 +127,6 @@ describe('skipLink', () => {
 			const link = skipLink(mountGroup(), config)
 
 			expect(document.body.firstElementChild).toBe(link)
-		}
-	})
-
-	test('goes at the end of the list of skip links the settings name', () => {
-		page(
-			'<div class="skip-links"><ul><li><a href="#main">Skip to content</a></li></ul></div><a href="#main">Other</a>',
-		)
-		const group = mountGroup()
-
-		skipLink(group, { ...config, skipTo: '.skip-links ul' })
-
-		expect(document.querySelector('.skip-links ul').lastElementChild.outerHTML).toBe(
-			'<li class="crfab-skip-item"><a class="crfab-skip" href="#crfab-trigger-abc">Skip to: Contact us</a></li>',
-		)
-	})
-
-	test('goes in a container the settings name that isn’t a list as it is', () => {
-		page('<div class="skip-links"><a href="#main">Skip to content</a></div>')
-		const group = mountGroup()
-
-		const link = skipLink(group, { ...config, skipTo: '.skip-links' })
-
-		expect(document.querySelector('.skip-links').lastElementChild).toBe(link)
-	})
-
-	test('finds its own way where the settings name nothing on the page, or nothing a selector could', () => {
-		for (const skipTo of ['.not-on-this-page', '<nope>']) {
-			page('<a href="#main">Skip to content</a>')
-			skipLink(mountGroup(), { ...config, skipTo })
-
-			expect(tabOrder().slice(0, 2)).toEqual(['Skip to content', 'Skip to: Contact us'])
 		}
 	})
 

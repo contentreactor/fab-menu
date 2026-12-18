@@ -60,7 +60,7 @@ export function pinMenus(root) {
 
 		const pinned = { ...config, trigger: 'click', sticky: true }
 
-		for (const key of ['skip', 'skipTo', 'clear']) {
+		for (const key of ['skip', 'clear']) {
 			delete pinned[key]
 		}
 

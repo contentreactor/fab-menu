@@ -4,9 +4,9 @@
 
 ### Added
 - A skip link for each group, which shows only while it has the focus and takes keyboard users
-  straight to the group from the start of the page. It goes right after the site's own skip link, or
-  at the end of the list of skip links the new `skipLinkContainer` setting names. The new `skipLink`
-  and `skipLinkLabel` settings switch it off and change what it says.
+  straight to the group from the start of the page. It says “Skip to:” and the group's title, in the
+  site's language, and finds its place by itself: right after the site's own skip links, or at the
+  very start of the page where there are none. The new `skipLink` setting switches it off.
 - Room at the bottom of the screen for the groups there, so that what the Tab key moves to doesn't
   end up behind their buttons, and a scroll for what does all the same. A page that ends too soon for
   that gets the room it lacks at its end, once the focus needs it. The new `keepFocusVisible` setting

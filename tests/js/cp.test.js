@@ -237,7 +237,7 @@ describe('pinMenus', () => {
 	test('leaves the skip link and the room at the bottom of the screen to the site’s pages', () => {
 		document.body.innerHTML = `
 			<div id="stage">
-				<div data-crfab="a" data-crfab-config='{"delay":3,"skip":"Skip to: Contact us","skipTo":".skip-links","clear":true}'></div>
+				<div data-crfab="a" data-crfab-config='{"delay":3,"skip":"Skip to: Contact us","clear":true}'></div>
 			</div>`
 
 		pinMenus(document.querySelector('#stage'))

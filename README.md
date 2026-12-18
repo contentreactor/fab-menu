@@ -176,12 +176,11 @@ plugin makes up for that on every site it is on, without changes to the site's t
 
 - **A skip link for each group**, which shows only while it has the focus and takes the focus
   straight to the group: to the main button of a menu, or to the first button of a stack. It says
-  “Skip to: …” with the group's name, in the site's language. It goes right after the site's own
-  skip link where the page starts with one (an in-page link like `#main` as the first thing the Tab
-  key reaches), and at the very start of the page otherwise. A [setting](#settings) names the site's
-  list of skip links instead, where the guess is wrong. The link is there while its group is: not on
-  the devices the group isn't for, and not while it waits for a delay, a scroll distance or its
-  opening hours.
+  “Skip to:” and the group's title, the name it has in the control panel, in the site's language. It finds its place on the page by
+  itself: right after the site's own skip links where the page starts with some (in-page links like
+  `#main`, the first things the Tab key reaches, side by side or in one list), and at the very start
+  of the page otherwise. The link is there while its group is: not on the devices the group isn't
+  for, and not while it waits for a delay, a scroll distance or its opening hours.
 - **Room at the bottom of the screen** for the groups there, so that what the Tab key moves to doesn't
   end up behind their buttons. The page's `scroll-padding-bottom` is as much as the group that needs
   the most, and an element that is behind a group all the same, say one only partly out of sight, is
@@ -210,12 +209,6 @@ return [
 	'mobileBreakpoint' => 768,
 	// A link at the start of the page that takes keyboard users straight to each group
 	'skipLink' => true,
-	// What the skip link says, with {label} for the group's name. Blank for "Skip to: {label}" in the
-	// site's language. Anything else goes through the site's translations.
-	'skipLinkLabel' => '',
-	// A CSS selector for the site's own list of skip links, e.g. '.skip-links ul'. Blank to go right after
-	// the site's first skip link, or at the very start of the page where it has none.
-	'skipLinkContainer' => '',
 	// Room at the bottom of the screen for the groups there, so focused elements don't end up behind them
 	'keepFocusVisible' => true,
 	// Push clicks on buttons to window.dataLayer, for Google Tag Manager and the like (Pro)
