@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu;
 
+use ContentReactor\FabMenu\Elements\Group;
+use ContentReactor\FabMenu\Jobs\ApplySiteChanges;
 use ContentReactor\FabMenu\Models\Settings;
 use ContentReactor\FabMenu\Services\{
 	Actions,
@@ -18,7 +20,15 @@ use craft\base\{
 	Model,
 	Plugin as BasePlugin,
 };
-use craft\events\RegisterUrlRulesEvent;
+use craft\events\{
+	RegisterComponentTypesEvent,
+	RegisterUrlRulesEvent,
+};
+use craft\helpers\Queue;
+use craft\services\{
+	Elements,
+	Sites,
+};
 use craft\web\{
 	UrlManager,
 	View,
@@ -61,7 +71,7 @@ class Plugin extends BasePlugin
 	 */
 	public const PERMISSION_ACCESS = 'accessPlugin-' . self::HANDLE;
 
-	public string $schemaVersion = '1.0.0';
+	public string $schemaVersion = '1.2.0';
 	public bool $hasCpSettings = true;
 	public bool $hasCpSection = true;
 
@@ -101,6 +111,8 @@ class Plugin extends BasePlugin
 
 		parent::init();
 
+		$this->registerElementType();
+		$this->registerSiteChanges();
 		$this->registerCpUrlRules();
 		$this->registerVariable();
 		$this->registerFrontend();
@@ -162,6 +174,31 @@ class Plugin extends BasePlugin
 			// What a project's config file sets can't be changed on the screen, as the file wins either way
 			'overrides' => array_keys(Craft::$app->getConfig()->getConfigFromFile(self::HANDLE)),
 		], View::TEMPLATE_MODE_CP);
+	}
+
+	private function registerElementType(): void
+	{
+		Event::on(
+			Elements::class,
+			Elements::EVENT_REGISTER_ELEMENT_TYPES,
+			static function(RegisterComponentTypesEvent $event): void {
+				$event->types[] = Group::class;
+			},
+		);
+	}
+
+	/**
+	 * Has the groups follow the sites: a site that's added, joins a site group or takes a language a group is on gets
+	 * the group, and one that leaves loses it. Craft says so wherever the project config is applied.
+	 */
+	private function registerSiteChanges(): void
+	{
+		$apply = static function(): void {
+			Queue::push(new ApplySiteChanges());
+		};
+
+		Event::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, $apply);
+		Event::on(Sites::class, Sites::EVENT_AFTER_DELETE_SITE, $apply);
 	}
 
 	private function registerCpUrlRules(): void

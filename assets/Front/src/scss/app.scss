@@ -3,8 +3,33 @@
 // Everything hangs off custom properties, which the markup sets per group and, for colors, per button. A site
 // can set them too, or switch this stylesheet off in the plugin's settings and write its own.
 
+@use 'sass:list';
+@use 'sass:math';
 @use 'attention' as *;
 @use 'positions' as *;
+
+// A shadow in layers of the group's shadow color, each a vertical offset, a blur and how strong it is. Browsers that
+// can't mix colors, from before 2023, get it in black, which is the color it has unless a group says otherwise:
+// without the fallback they'd have no shadow at all.
+@mixin shadow($layers...) {
+	$black: ();
+	$shaded: ();
+
+	@each $offset, $blur, $share in $layers {
+		$black: list.append($black, 0 $offset $blur rgba(0, 0, 0, math.div($share, 100%)), $separator: comma);
+		$shaded: list.append(
+			$shaded,
+			0 $offset $blur color-mix(in srgb, var(--crfab-shadow-color) $share, transparent),
+			$separator: comma
+		);
+	}
+
+	box-shadow: $black;
+
+	@supports (color: color-mix(in srgb, red 50%, transparent)) {
+		box-shadow: $shaded;
+	}
+}
 
 .crfab {
 	--crfab-bg: #1d4ed8;
@@ -14,6 +39,9 @@
 	--crfab-size: 56px;
 	--crfab-radius: 50%;
 	--crfab-label-radius: 6px;
+	--crfab-shadow-color: #000;
+	--crfab-outline-width: 0px;
+	--crfab-outline-color: transparent;
 	--crfab-gap: 12px;
 	--crfab-x: 24px;
 	--crfab-y: 24px;
@@ -85,7 +113,7 @@
 	height: var(--crfab-size);
 	margin: 0;
 	padding: 0;
-	border: 0;
+	border: var(--crfab-outline-width) solid var(--crfab-outline-color);
 	border-radius: var(--crfab-radius);
 	background: var(--crfab-bg);
 	color: var(--crfab-fg);
@@ -116,15 +144,27 @@
 	}
 }
 
-.crfab--shadow .crfab-button {
-	box-shadow:
-		0 6px 16px rgba(0, 0, 0, 0.2),
-		0 2px 4px rgba(0, 0, 0, 0.12);
+.crfab--shadow-small .crfab-button {
+	@include shadow(2px 6px 18%, 1px 2px 10%);
 
 	&:hover {
-		box-shadow:
-			0 10px 22px rgba(0, 0, 0, 0.22),
-			0 3px 6px rgba(0, 0, 0, 0.14);
+		@include shadow(4px 10px 20%, 2px 4px 12%);
+	}
+}
+
+.crfab--shadow-medium .crfab-button {
+	@include shadow(6px 16px 20%, 2px 4px 12%);
+
+	&:hover {
+		@include shadow(10px 22px 22%, 3px 6px 14%);
+	}
+}
+
+.crfab--shadow-large .crfab-button {
+	@include shadow(12px 28px 28%, 4px 10px 16%);
+
+	&:hover {
+		@include shadow(16px 36px 30%, 6px 14px 18%);
 	}
 }
 
@@ -141,7 +181,8 @@
 }
 
 // Labels. They are the buttons' names for assistive technology, so they are only ever hidden from the eye:
-// `visibility` or `display` would take the name away with them.
+// `visibility` or `display` would take the name away with them. Each button says when its label shows: as its
+// group does, or as it was told to itself.
 
 .crfab-button__label {
 	position: absolute;
@@ -164,14 +205,14 @@
 	transition: opacity 0.15s ease;
 }
 
-.crfab--labels-always .crfab-button__label,
-.crfab--labels-hover .crfab-button:hover .crfab-button__label,
-.crfab--labels-hover .crfab-button:focus-visible .crfab-button__label,
+.crfab-button--label-always .crfab-button__label,
+.crfab-button--label-hover:hover .crfab-button__label,
+.crfab-button--label-hover:focus-visible .crfab-button__label,
 .crfab-button.is-confirmed .crfab-button__label {
 	opacity: 1;
 }
 
-.crfab--labels-never .crfab-button:not(.is-confirmed) .crfab-button__label {
+.crfab-button--label-never:not(.is-confirmed) .crfab-button__label {
 	width: 1px;
 	height: 1px;
 	padding: 0;

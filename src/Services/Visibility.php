@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Services;
 
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Enums\{
 	Audience,
 	UriMode,
 };
 use ContentReactor\FabMenu\Events\GroupVisibilityEvent;
 use ContentReactor\FabMenu\Models\{
-	Group,
 	RequestContext,
 	Rules,
 };
@@ -30,14 +30,17 @@ class Visibility extends Component
 	public const EVENT_DEFINE_VISIBILITY = 'defineVisibility';
 
 	/**
-	 * @return Group[] The groups shown for the context, by default the current request's
+	 * @return Group[] The groups shown for the context, by default the current request's: the ones on its site and
+	 *   enabled there, with what they say there, that their rules let through. A context without a site gets the
+	 *   groups on the current one.
 	 */
 	public function getVisibleGroups(?RequestContext $context = null): array
 	{
 		$context ??= RequestContext::current();
+		$groups = Plugin::getInstance()->getGroups()->getEnabledGroups($context->siteId);
 
 		return array_values(array_filter(
-			Plugin::getInstance()->getGroups()->getEnabledGroups(),
+			$groups,
 			fn(Group $group): bool => $this->isVisible($group, $context),
 		));
 	}
@@ -87,7 +90,8 @@ class Visibility extends Component
 
 	private function matches(Group $group, RequestContext $context): bool
 	{
-		if (!$group->enabled || $group->getRenderableButtons() === []) {
+		// Enabled, and enabled for the site it was loaded for
+		if (!$group->isLive() || $group->getRenderableButtons() === []) {
 			return false;
 		}
 
@@ -96,7 +100,7 @@ class Visibility extends Component
 			return false;
 		}
 
-		if ($group->siteId !== null && $group->siteId !== $context->siteId) {
+		if ($context->siteId !== null && !$group->getSiteTargeting()->includesSiteId($context->siteId)) {
 			return false;
 		}
 

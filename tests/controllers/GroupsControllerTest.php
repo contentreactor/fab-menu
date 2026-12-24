@@ -7,8 +7,8 @@ use markhuot\craftpest\factories\User as UserFactory;
 use yii\web\ForbiddenHttpException;
 
 test('lists the groups', function () {
-	createGroup(['name' => 'Contact menu', 'appearance' => ['position' => 'top-left']]);
-	createGroup(['name' => 'Page tools', 'enabled' => false, 'buttons' => [['type' => 'backToTop'], ['type' => 'share']]]);
+	createGroup(['title' => 'Contact menu', 'appearance' => ['position' => 'top-left']]);
+	createGroup(['title' => 'Page tools', 'enabled' => false, 'buttons' => [['type' => 'backToTop'], ['type' => 'share']]]);
 
 	$response = getCp($this, 'fab-menu')->assertOk();
 
@@ -39,10 +39,10 @@ test('prints what goes into the cells of the list as text', function () {
 		$site->setName('Bikes <b>& Co</b>');
 
 		try {
-			createGroup(['name' => 'Contact menu', 'siteId' => $site->id]);
+			createGroup(['title' => 'Contact menu', 'siteTargeting' => ['allSites' => false, 'sites' => [$site->uid]]]);
 
 			// The table prints these cells as markup
-			expect(listedGroups(getCp($this, 'fab-menu')->assertOk()->content)[0]['site'])->toBe('Bikes &lt;b&gt;&amp; Co&lt;/b&gt;');
+			expect(listedGroups(getCp($this, 'fab-menu')->assertOk()->content)[0]['sites'])->toBe('Bikes &lt;b&gt;&amp; Co&lt;/b&gt;');
 		} finally {
 			$site->setName($name);
 		}
@@ -67,7 +67,7 @@ test('offers Lite its one group, and says where it stops once it has it', functi
 		->assertSee('fab-menu/groups/new')
 		->assertDontSee('id="crfab-edition"');
 
-	createGroup(['name' => 'Contact menu']);
+	createGroup(['title' => 'Contact menu']);
 
 	$response = getCp($this, 'fab-menu')->assertOk();
 
@@ -79,9 +79,9 @@ test('offers Lite its one group, and says where it stops once it has it', functi
 });
 
 test('lists the groups a site has from Pro on Lite, with every one but the first marked as off the site, and why', function () {
-	createGroup(['name' => 'Contact menu']);
-	createGroup(['name' => 'Page tools']);
-	createGroup(['name' => 'Campaign bar', 'enabled' => false]);
+	createGroup(['title' => 'Contact menu']);
+	createGroup(['title' => 'Page tools']);
+	createGroup(['title' => 'Campaign bar', 'enabled' => false]);
 	useEdition(Plugin::EDITION_LITE);
 
 	$response = getCp($this, 'fab-menu')->assertOk();
@@ -132,7 +132,7 @@ test('doesn’t save a second group on Lite, and says why', function () {
 	createGroup();
 
 	// From a screen that was open before the first group was saved, say
-	$response = postCpAction($this, 'fab-menu/groups/save', groupPost(['name' => 'Page tools']));
+	$response = postCpAction($this, 'fab-menu/groups/save', groupPost(['title' => 'Page tools']));
 
 	$response->assertStatus(400);
 
@@ -142,8 +142,8 @@ test('doesn’t save a second group on Lite, and says why', function () {
 });
 
 test('says on its screen when a group is one Lite leaves off the site', function () {
-	$first = createGroup(['name' => 'Contact menu']);
-	$second = createGroup(['name' => 'Page tools']);
+	$first = createGroup(['title' => 'Contact menu']);
+	$second = createGroup(['title' => 'Page tools']);
 	$warning = 'This group is not on the site: FAB Menu Lite shows the first group in the list, and FAB Menu Pro all of them.';
 
 	getCp($this, "fab-menu/groups/$second->id")->assertOk()->assertDontSee($warning);
@@ -154,9 +154,9 @@ test('says on its screen when a group is one Lite leaves off the site', function
 	getCp($this, "fab-menu/groups/$second->id")->assertOk()->assertSee($warning);
 
 	// And it can still be changed there, for the day it's back
-	postCpAction($this, 'fab-menu/groups/save', groupPost(['groupId' => $second->id, 'name' => 'Tools']))->assertOk();
+	postCpAction($this, 'fab-menu/groups/save', groupPost(['groupId' => $second->id, 'title' => 'Tools']))->assertOk();
 
-	expect(plugin()->getGroups()->getGroupById($second->id)->name)->toBe('Tools');
+	expect(plugin()->getGroups()->getGroupById($second->id)->title)->toBe('Tools');
 });
 
 test('has the dates and the opening hours on a group’s screen on Pro, and a word about them on Lite', function () {
@@ -213,7 +213,7 @@ test('leaves the dates and opening hours a group has from Pro alone when it’s 
 	useEdition(Plugin::EDITION_LITE);
 
 	// The screen doesn't post them on Lite, and a request that does anyway changes nothing
-	postCpAction($this, 'fab-menu/groups/save', groupPost(['groupId' => $group->id, 'name' => 'Weekend line', 'rules' => [
+	postCpAction($this, 'fab-menu/groups/save', groupPost(['groupId' => $group->id, 'title' => 'Weekend line', 'rules' => [
 		'startDate' => ['date' => '', 'time' => ''],
 		'scheduled' => '',
 		'days' => ['1'],
@@ -224,7 +224,7 @@ test('leaves the dates and opening hours a group has from Pro alone when it’s 
 	$stored = plugin()->getGroups()->getGroupById($group->id);
 	$rules = $stored->getRules();
 
-	expect($stored->name)->toBe('Weekend line')
+	expect($stored->title)->toBe('Weekend line')
 		->and($rules->delay)->toBe(5)
 		->and($rules->startDate?->format('Y-m-d'))->toBe('2026-12-01')
 		->and($rules->scheduled)->toBeTrue()
@@ -258,7 +258,11 @@ test('shows the screen for a new group', function () {
 	$response = getCp($this, 'fab-menu/groups/new')->assertOk();
 
 	$response->assertSee('Create a new group')
-		->assertSee('name="name"')
+		->assertSee('name="title"')
+		// The site the group is made on, which is the only one there is
+		->assertSee('name="siteId" value="' . Craft::$app->getSites()->getPrimarySite()->id . '"')
+		->assertDontSee('href="#sites"')
+		->assertDontSee('name="enabledForSite"')
 		->assertSee('id="crfab-buttons"')
 		->assertSee('This group has no buttons yet.')
 		->assertSee('name="appearance[position]"')
@@ -279,7 +283,7 @@ test('shows the screen for a new group', function () {
 
 test('shows a group with what it has stored', function () {
 	$group = createGroup([
-		'name' => 'Contact menu',
+		'title' => 'Contact menu',
 		'appearance' => ['position' => 'top-left', 'triggerLabel' => 'Contact us', 'backgroundColor' => '#128c7e'],
 		'rules' => ['uriMode' => 'include', 'uris' => "contact\nblog/*", 'scheduled' => true],
 		'buttons' => [
@@ -430,8 +434,8 @@ test('doesn’t have a screen for groups that don’t exist', function () {
 
 test('saves a new group', function () {
 	$response = postCpAction($this, 'fab-menu/groups/save', groupPost([
-		'name' => ' Contact menu ',
-		'appearance' => ['position' => 'top-left', 'backgroundColor' => '128C7E', 'offsetX' => '', 'shadow' => ''],
+		'title' => ' Contact menu ',
+		'appearance' => ['position' => 'top-left', 'backgroundColor' => '128C7E', 'offsetX' => '', 'shadow' => 'none'],
 		'rules' => ['uriMode' => 'include', 'uris' => "contact\n/blog/*", 'delay' => '3'],
 		'buttons' => [
 			'new1' => [
@@ -451,14 +455,15 @@ test('saves a new group', function () {
 
 	expect($groups)->toHaveCount(1)
 		->and(jsonOf($response)['message'])->toBe('Group saved.')
-		->and($group->name)->toBe('Contact menu')
+		->and($group->title)->toBe('Contact menu')
 		->and($group->enabled)->toBeTrue()
-		->and($group->siteId)->toBeNull()
+		->and($group->siteId)->toBe(Craft::$app->getSites()->getPrimarySite()->id)
+		->and($group->getSiteTargeting()->allSites)->toBeTrue()
 		->and($group->getAppearance()->position)->toBe('top-left')
 		->and($group->getAppearance()->backgroundColor)->toBe('#128c7e')
 		->and($group->getAppearance()->iconColor)->toBe('#ffffff')
 		->and($group->getAppearance()->offsetX)->toBe(0)
-		->and($group->getAppearance()->shadow)->toBeFalse()
+		->and($group->getAppearance()->shadow)->toBe('none')
 		->and($group->getRules()->uris)->toBe(['contact', 'blog/*'])
 		->and($group->getRules()->delay)->toBe(3)
 		->and($group->getRules()->startDate)->toBeNull()
@@ -481,7 +486,7 @@ test('saves changes to a group, with its buttons in the order they were posted',
 
 	postCpAction($this, 'fab-menu/groups/save', groupPost([
 		'groupId' => (string)$group->id,
-		'name' => 'Renamed',
+		'title' => 'Renamed',
 		'enabled' => '',
 		'buttons' => [
 			// Three first, Two gone, One turned into an email button, and a new one last
@@ -495,7 +500,7 @@ test('saves changes to a group, with its buttons in the order they were posted',
 	$buttons = $saved->getButtons();
 
 	expect(plugin()->getGroups()->getAllGroups())->toHaveCount(1)
-		->and($saved->name)->toBe('Renamed')
+		->and($saved->title)->toBe('Renamed')
 		->and($saved->enabled)->toBeFalse()
 		->and($saved->uid)->toBe($group->uid)
 		->and(array_map(fn($button) => $button->label, $buttons))->toBe(['Three', 'One', 'Up'])
@@ -514,7 +519,7 @@ test('saves a group whose buttons were all removed', function () {
 	expect(plugin()->getGroups()->getGroupById($group->id)->getButtons())->toBe([]);
 });
 
-test('saves a group for one site', function () {
+test('saves a group on the site it was edited on', function () {
 	$siteId = Craft::$app->getSites()->getPrimarySite()->id;
 
 	postCpAction($this, 'fab-menu/groups/save', groupPost(['siteId' => (string)$siteId]))->assertOk();
@@ -543,7 +548,7 @@ test('saves the date range and the hours a group keeps', function () {
 
 test('doesn’t save a group with errors, and says where they are', function () {
 	$response = postCpAction($this, 'fab-menu/groups/save', groupPost([
-		'name' => '',
+		'title' => '',
 		'appearance' => ['position' => 'outer-space', 'backgroundColor' => 'blue'],
 		'rules' => ['uriMode' => 'include', 'uris' => ''],
 		'buttons' => ['new1' => ['value' => 'call me']],
@@ -554,7 +559,7 @@ test('doesn’t save a group with errors, and says where they are', function () 
 	expect(plugin()->getGroups()->getAllGroups())->toBe([])
 		->and($data['message'])->toBe('Couldn’t save the group.')
 		->and(array_keys($data['errors']))->toBe([
-			'name',
+			'title',
 			'appearance',
 			'rules',
 			'buttons',
@@ -571,7 +576,7 @@ test('shows the screen again with what was posted when a group has errors', func
 		->http('post', '/admin/fab-menu/groups/new')
 		->withCsrfToken()
 		->setBody(['action' => 'fab-menu/groups/save', ...groupPost([
-			'name' => 'Kept as typed',
+			'title' => 'Kept as typed',
 			'appearance' => ['triggerLabel' => 'Still here'],
 			'buttons' => ['new1' => ['value' => '', 'label' => 'Unfinished']],
 		])])
@@ -877,7 +882,7 @@ test('keeps the design a group has from Pro when the group is saved on Lite', fu
 	useEdition(Plugin::EDITION_LITE);
 
 	// The screen of Lite has no fields for the design, and its select doesn’t post an effect it can’t choose
-	$post = groupPost(['groupId' => (string)$group->id, 'name' => 'Renamed']);
+	$post = groupPost(['groupId' => (string)$group->id, 'title' => 'Renamed']);
 	unset($post['appearance']['animation']);
 
 	foreach (ContentReactor\FabMenu\Models\Appearance::DESIGN as $attribute) {
@@ -888,7 +893,7 @@ test('keeps the design a group has from Pro when the group is saved on Lite', fu
 
 	$saved = plugin()->getGroups()->getGroupById($group->id);
 
-	expect($saved->name)->toBe('Renamed')
+	expect($saved->title)->toBe('Renamed')
 		->and($saved->getAppearance()->animation)->toBe('tada')
 		->and($saved->getAppearance()->animationRuns)->toBe(3)
 		->and($saved->getAppearance()->animationPause)->toBe(6.0);
@@ -1017,7 +1022,7 @@ test('refuses to save over a group that doesn’t exist', function () {
 
 test('deletes a group', function () {
 	$group = createGroup();
-	$keep = createGroup(['name' => 'Keep']);
+	$keep = createGroup(['title' => 'Keep']);
 
 	postCpAction($this, 'fab-menu/groups/delete', ['id' => (string)$group->id])->assertOk();
 
@@ -1029,12 +1034,12 @@ test('says so when there is no group to delete', function () {
 });
 
 test('sorts the groups the way the list was dragged', function () {
-	$first = createGroup(['name' => 'First']);
-	$second = createGroup(['name' => 'Second']);
+	$first = createGroup(['title' => 'First']);
+	$second = createGroup(['title' => 'Second']);
 
 	postCpAction($this, 'fab-menu/groups/reorder', ['ids' => json_encode([$second->id, $first->id])])->assertOk();
 
-	expect(array_map(fn($group) => $group->name, plugin()->getGroups()->getAllGroups()))->toBe(['Second', 'First']);
+	expect(array_map(fn($group) => $group->title, plugin()->getGroups()->getAllGroups()))->toBe(['Second', 'First']);
 });
 
 test('refuses a list of groups that isn’t one', function () {
@@ -1126,7 +1131,7 @@ test('previews a group that isn’t saved', function () {
 });
 
 test('previews changes to a group without saving them', function () {
-	$group = createGroup(['name' => 'Stored', 'buttons' => [['type' => 'phone', 'value' => '+43 1 234', 'label' => 'Stored label']]]);
+	$group = createGroup(['title' => 'Stored', 'buttons' => [['type' => 'phone', 'value' => '+43 1 234', 'label' => 'Stored label']]]);
 	$button = $group->getButtons()[0];
 
 	$html = jsonOf(postCpAction($this, 'fab-menu/groups/preview', groupPost([
@@ -1195,4 +1200,176 @@ test('keeps out users who may use the control panel, but not the plugin', functi
 	} finally {
 		Craft::$app->setEdition($edition);
 	}
+});
+
+test('edits a group on each of its sites, with what it says there', function () {
+	[$primary, $german] = outletSites();
+	$group = createGroup(['title' => 'Contact']);
+
+	$de = groupOnSite($group, $german);
+	$de->title = 'Kontakt';
+	$de->getButtons()[0]->label = 'Anrufen';
+	expect(plugin()->getGroups()->saveGroup($de))->toBeTrue();
+
+	$html = getCp($this, "fab-menu/groups/$group->id?site=$german->handle")->assertOk()->content;
+
+	expect($html)->toContain('value="Kontakt"')
+		->toContain('value="Anrufen"')
+		->toContain('name="siteId" value="' . $german->id . '"')
+		->not->toContain('value="Contact"')
+		// The Sites tab, with what the group picks and how its fields differ by site
+		->toContain('href="#sites"')
+		->toContain('name="siteTargeting[allSites]"')
+		->toContain('name="siteTargeting[siteGroups][]"')
+		->toContain('name="siteTargeting[languages][]"')
+		->toContain('name="siteTargeting[sites][]"')
+		->toContain('name="textTranslationMethod"')
+		->toContain('name="valueTranslationMethod"')
+		// Its status on this site, and the language indicator on the fields that differ by site
+		->toContain('name="enabledForSite"')
+		->toContain('aria-label="This field is translated for each language."')
+		// And the menu of the sites it's on
+		->toContain("site=$primary->handle")
+		->toContain('site=outletDe');
+});
+
+test('shows the screen of a group on a site it’s on', function () {
+	[$primary, $german] = outletSites();
+	$group = createGroup(['siteTargeting' => ['allSites' => false, 'sites' => [$german->uid]]]);
+
+	$response = getCp($this, "fab-menu/groups/$group->id?site=$primary->handle")->assertRedirect();
+
+	expect($response->headers->get('location'))->toContain("fab-menu/groups/$group->id")
+		->toContain("site=$german->handle");
+});
+
+test('saves what a group says on the site it was edited on', function () {
+	[$primary, $german, $outletEn, $outletDe] = outletSites();
+	$group = createGroup(['title' => 'Contact']);
+	$button = $group->getButtons()[0];
+
+	postCpAction($this, 'fab-menu/groups/save', groupPost([
+		'groupId' => (string)$group->id,
+		'siteId' => (string)$german->id,
+		'title' => 'Kontakt',
+		'enabledForSite' => '1',
+		'siteTargeting' => ['allSites' => '1', 'siteGroups' => '', 'languages' => '', 'sites' => ''],
+		'textTranslationMethod' => 'language',
+		'valueTranslationMethod' => 'siteGroup',
+		'buttons' => [
+			$button->id => ['id' => (string)$button->id, 'enabled' => '1', 'type' => 'phone', 'value' => '+49 30 123 45 67', 'label' => 'Anrufen'],
+		],
+	]))->assertOk();
+
+	$says = function(Craft\models\Site $site) use ($group): array {
+		$on = groupOnSite($group, $site);
+
+		return [$on->title, $on->getButtons()[0]->label, $on->getButtons()[0]->value];
+	};
+
+	expect($says($german))->toBe(['Kontakt', 'Anrufen', '+49 30 123 45 67'])
+		// The same language
+		->and($says($outletDe))->toBe(['Kontakt', 'Anrufen', '+43 1 234 56 78'])
+		// The same site group
+		->and($says($primary))->toBe(['Contact', 'Call us', '+49 30 123 45 67'])
+		->and($says($outletEn))->toBe(['Contact', 'Call us', '+43 1 234 56 78'])
+		->and(groupOnSite($group, $outletEn)->valueTranslationMethod)->toBe('siteGroup');
+});
+
+test('marks the fields of a new button that differ by site, the way the group has them', function () {
+	$single = jsonOf(postCpAction($this, 'fab-menu/groups/button-html', ['key' => 'new7'])->assertOk())['html'];
+
+	outletSites();
+
+	$html = jsonOf(postCpAction($this, 'fab-menu/groups/button-html', [
+		'key' => 'new7',
+		'textTranslationMethod' => 'siteGroup',
+		'valueTranslationMethod' => 'site',
+		'buttons' => ['new7' => ['type' => 'email']],
+	])->assertOk())['html'];
+
+	$byDefault = jsonOf(postCpAction($this, 'fab-menu/groups/button-html', [
+		'key' => 'new8',
+		'buttons' => ['new8' => ['type' => 'email']],
+	])->assertOk())['html'];
+
+	// A site that's the only one has no fields that differ by site
+	expect($single)->not->toContain('t9n-indicator')
+		->and($html)->toContain('aria-label="This field is translated for each site group."')
+		->toContain('aria-label="This field is translated for each site."')
+		// A group that hasn't said otherwise has both for each site
+		->and($byDefault)->toContain('aria-label="This field is translated for each site."')
+		->not->toContain('aria-label="This field is translated for each site group."')
+		->not->toContain('aria-label="This field is translated for each language."');
+});
+
+test('offers the shadow, the outline and a way of its own for each button’s label', function () {
+	$group = createGroup([
+		'appearance' => ['shadow' => 'small', 'shadowColor' => '#1e3a8a', 'outlineWidth' => 2, 'outlineColor' => '#f59e0b'],
+		'buttons' => [['type' => 'phone', 'value' => '+43 1 234', 'labelMode' => 'never', 'outlineColor' => '#ff0000']],
+	]);
+	$id = $group->getButtons()[0]->id;
+
+	$html = getCp($this, "fab-menu/groups/$group->id")->assertOk()->content;
+
+	expect($html)->toContain('name="appearance[shadow]"')
+		->toMatch('/<option value="small" selected/')
+		->toContain('value="1e3a8a"')
+		->toContain('name="appearance[outlineWidth]"')
+		->toContain('value="f59e0b"')
+		// The colors show only where there is a shadow or an outline to color
+		->toContain('data-crfab-if="appearance[shadow]!=none"')
+		->toContain('data-crfab-if="appearance[outlineWidth]!=0"')
+		->toContain("name=\"buttons[$id][labelMode]\"")
+		->toMatch('/<option value="never" selected/')
+		->toContain('As the group shows them')
+		->toContain("name=\"buttons[$id][outlineColor]\"")
+		->toContain('value="ff0000"');
+});
+
+test('saves the shadow, the outline and the way each button shows its label', function () {
+	postCpAction($this, 'fab-menu/groups/save', groupPost([
+		'appearance' => ['shadow' => 'large', 'shadowColor' => '1E3A8A', 'outlineWidth' => '4', 'outlineColor' => 'F59E0B'],
+		'buttons' => [
+			'new1' => ['labelMode' => 'always', 'outlineColor' => 'FF0000'],
+			'new2' => ['enabled' => '1', 'type' => 'backToTop', 'label' => 'Up', 'labelMode' => '', 'outlineColor' => ''],
+		],
+	]))->assertOk();
+
+	$group = plugin()->getGroups()->getAllGroups()[0];
+	$appearance = $group->getAppearance();
+	[$phone, $up] = $group->getButtons();
+
+	expect([$appearance->shadow, $appearance->shadowColor, $appearance->outlineWidth, $appearance->outlineColor])
+		->toBe(['large', '#1e3a8a', 4, '#f59e0b'])
+		->and([$phone->labelMode, $phone->outlineColor])->toBe(['always', '#ff0000'])
+		->and([$up->labelMode, $up->outlineColor])->toBe(['', '']);
+});
+
+test('saves a group only on a site the user may edit, the primary one included when no site is posted', function () {
+	$this->withExceptionHandling();
+
+	[, $german] = outletSites();
+
+	onCraftPro(function () use ($german) {
+		$user = UserFactory::factory()->create();
+		Craft::$app->getUserPermissions()->saveUserPermissions($user->id, [
+			'accessCp',
+			Plugin::PERMISSION_ACCESS,
+			"editSite:$german->uid",
+		]);
+		$post = fn(array $body) => $this->actingAs(fn() => $user)
+			->http('post', '/admin')
+			->withCsrfToken()
+			->setBody(['action' => 'fab-menu/groups/save', ...groupPost($body)])
+			->addHeader('Accept', 'application/json')
+			->send();
+
+		// groupPost() posts no site
+		$post([])->assertForbidden();
+		expect(plugin()->getGroups()->getAllGroups())->toBe([]);
+
+		$post(['siteId' => (string)$german->id])->assertOk();
+		expect(plugin()->getGroups()->getAllGroups($german->id))->toHaveCount(1);
+	});
 });

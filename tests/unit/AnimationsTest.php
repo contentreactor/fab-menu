@@ -218,8 +218,8 @@ test('leaves the CSS of a registered effect to the site that brings its own styl
 
 test('puts the CSS of a registered effect on the pages that have a group with it', function () {
 	registerFlip();
-	createGroup(['name' => 'Flipping', 'appearance' => ['animation' => 'flip'], 'rules' => ['uriMode' => 'include', 'uris' => 'blog/*']]);
-	createGroup(['name' => 'Contact']);
+	createGroup(['title' => 'Flipping', 'appearance' => ['animation' => 'flip'], 'rules' => ['uriMode' => 'include', 'uris' => 'blog/*']]);
+	createGroup(['title' => 'Contact']);
 
 	$blog = $this->get('/blog/post')->assertOk()->content;
 

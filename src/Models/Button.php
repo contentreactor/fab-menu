@@ -7,6 +7,7 @@ use ContentReactor\FabMenu\Actions\{
 	Action,
 	ActionInterface,
 };
+use ContentReactor\FabMenu\Enums\LabelMode;
 use ContentReactor\FabMenu\Helpers\Color;
 use ContentReactor\FabMenu\Plugin;
 use Craft;
@@ -15,6 +16,9 @@ use craft\validators\ColorValidator;
 
 /**
  * One button of a group: what it does, what it says and how it looks.
+ *
+ * Its label, its value and the options of its action are what it says and does on one site, the one its group was
+ * loaded for. The rest is the same on every site.
  */
 class Button extends Model
 {
@@ -39,9 +43,29 @@ class Button extends Model
 	/** Blank for the group's icon color */
 	public string $iconColor = '';
 
+	/** Blank for the group's outline color */
+	public string $outlineColor = '';
+
+	/** When the label shows, see {@see LabelMode}. Blank for when the group shows its labels. */
+	public string $labelMode = '';
+
 	/** @var array<string, mixed> The options of the button's action, by name */
 	public array $options = [];
 	public ?int $sortOrder = null;
+
+	/**
+	 * The site the label, the value and the options were stored for. `null` for a button that has none stored for its
+	 * group's site yet, e.g. one that was just added.
+	 */
+	public ?int $siteId = null;
+
+	/**
+	 * @return LabelMode|null When the button's label shows, or `null` for when the group shows its labels
+	 */
+	public function getLabelMode(): ?LabelMode
+	{
+		return LabelMode::tryFrom($this->labelMode);
+	}
 
 	/**
 	 * @return ActionInterface|null The button's action, or `null` when nothing registers it any more
@@ -67,6 +91,23 @@ class Button extends Model
 		}
 
 		return null;
+	}
+
+	/**
+	 * @return string[] The names of the options of the button's action that are texts, which are translated along
+	 *   with the label: the ones whose field says it's `translatable`, and by default those of text fields
+	 */
+	public function getTextOptionNames(): array
+	{
+		$names = [];
+
+		foreach ($this->getAction()?->optionFields() ?? [] as $field) {
+			if ($field['translatable'] ?? in_array($field['type'], ['text', 'textarea'], true)) {
+				$names[] = $field['name'];
+			}
+		}
+
+		return $names;
 	}
 
 	/**
@@ -135,16 +176,16 @@ class Button extends Model
 	public function populate(array $values): void
 	{
 		$options = $values['options'] ?? [];
-		unset($values['options'], $values['id'], $values['uid'], $values['groupId'], $values['sortOrder']);
+		unset($values['options'], $values['id'], $values['uid'], $values['groupId'], $values['sortOrder'], $values['siteId']);
 
-		foreach (['type', 'value', 'label', 'icon', 'backgroundColor', 'iconColor'] as $name) {
+		foreach (['type', 'value', 'label', 'icon', 'backgroundColor', 'iconColor', 'outlineColor', 'labelMode'] as $name) {
 			if (isset($values[$name]) && !is_scalar($values[$name])) {
 				unset($values[$name]);
 			}
 		}
 
 		// The control panel's color fields post `1d4ed8` for `#1d4ed8`
-		foreach (['backgroundColor', 'iconColor'] as $color) {
+		foreach (['backgroundColor', 'iconColor', 'outlineColor'] as $color) {
 			if (isset($values[$color])) {
 				$values[$color] = Color::normalize($values[$color]);
 			}
@@ -170,14 +211,15 @@ class Button extends Model
 	}
 
 	/**
-	 * @return array<string, mixed> What is stored in the button's settings column
+	 * @return array<string, mixed> What is stored in the button's settings column, which every site shares
 	 */
 	public function getSettings(): array
 	{
 		return [
 			'backgroundColor' => $this->backgroundColor,
 			'iconColor' => $this->iconColor,
-			'options' => $this->options,
+			'outlineColor' => $this->outlineColor,
+			'labelMode' => $this->labelMode,
 		];
 	}
 
@@ -193,7 +235,8 @@ class Button extends Model
 			[['value'], 'string', 'max' => 2_000],
 			[['label'], 'string', 'max' => 100],
 			[['icon'], 'validateIcon'],
-			[['backgroundColor', 'iconColor'], ColorValidator::class],
+			[['backgroundColor', 'iconColor', 'outlineColor'], ColorValidator::class],
+			[['labelMode'], 'in', 'range' => LabelMode::values()],
 			[['enabled'], 'boolean'],
 			// The action has the last word on the value and its own options
 			[['value'], 'validateValue', 'skipOnEmpty' => false],
@@ -235,6 +278,8 @@ class Button extends Model
 			'icon' => Craft::t(Plugin::HANDLE, 'Icon'),
 			'backgroundColor' => Craft::t(Plugin::HANDLE, 'Button color'),
 			'iconColor' => Craft::t(Plugin::HANDLE, 'Icon color'),
+			'outlineColor' => Craft::t(Plugin::HANDLE, 'Outline color'),
+			'labelMode' => Craft::t(Plugin::HANDLE, 'Show label'),
 			'enabled' => Craft::t(Plugin::HANDLE, 'Enabled'),
 		];
 	}

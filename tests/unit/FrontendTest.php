@@ -36,7 +36,7 @@ test('renders a group as a labelled list of buttons', function () {
 		->and($html)->not->toContain('aria-label=')
 		->and($html)->toContain('<ul class="crfab__items" id="crfab-items-' . $group->uid . '">')
 		->and(substr_count($html, '<li class="crfab__item">'))->toBe(2)
-		->and($html)->toMatch('/<a class="crfab-button" href="tel:\+4312345678" data-crfab-type="phone">/')
+		->and($html)->toMatch('/<a class="crfab-button crfab-button--label-hover" href="tel:\+4312345678" data-crfab-type="phone">/')
 		->and($html)->toContain('<span class="crfab-button__label">Call us</span>')
 		->and($html)->toContain('href="mailto:hello@example.com"');
 });
@@ -61,8 +61,10 @@ test('says where the group sits and how it looks', function () {
 		],
 	]));
 
-	expect($html)->toContain('class="crfab crfab--left crfab--menu crfab--horizontal crfab--labels-always crfab--bounce crfab--shadow"')
-		->and($html)->toContain('--crfab-bg: #128c7e; --crfab-fg: #000000; --crfab-label-bg: #ffffff; --crfab-label-fg: #111111; --crfab-size: 68px; --crfab-radius: 0; --crfab-label-radius: 0; --crfab-x: 10px; --crfab-y: 40px; --crfab-z: 500;');
+	expect($html)->toContain('class="crfab crfab--left crfab--menu crfab--horizontal crfab--labels-always crfab--bounce crfab--shadow crfab--shadow-medium"')
+		->and($html)->toContain('--crfab-bg: #128c7e; --crfab-fg: #000000; --crfab-label-bg: #ffffff; --crfab-label-fg: #111111; --crfab-size: 68px; --crfab-radius: 0; --crfab-label-radius: 0; --crfab-shadow-color: #000000; --crfab-x: 10px; --crfab-y: 40px; --crfab-z: 500;')
+		// Each button, the main one included, shows its label the way the group does
+		->and(substr_count($html, 'crfab-button--label-always'))->toBe(3);
 });
 
 test('names the position in a class of the group', function (string $position) {
@@ -82,7 +84,7 @@ test('rounds the corners the way the shape says', function (string $shape, strin
 ]);
 
 test('leaves out what a group doesn’t have', function () {
-	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['shadow' => false]]));
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['shadow' => 'none']]));
 
 	expect($html)->toContain('class="crfab crfab--bottom-right crfab--stack crfab--vertical crfab--labels-hover"')
 		// Only what every group gets from the settings
@@ -101,7 +103,7 @@ test('puts a menu behind a main button that says what it opens', function () {
 	$group = createGroup(['buttons' => twoButtons(), 'appearance' => ['triggerIcon' => 'headset', 'triggerLabel' => 'Contact us', 'trigger' => 'hover']]);
 	$html = plugin()->getFrontend()->renderGroup($group);
 
-	expect($html)->toContain('<button type="button" id="crfab-trigger-' . $group->uid . '" class="crfab-button crfab-trigger" aria-expanded="false" aria-controls="crfab-items-' . $group->uid . '">')
+	expect($html)->toContain('<button type="button" id="crfab-trigger-' . $group->uid . '" class="crfab-button crfab-trigger crfab-button--label-hover" aria-expanded="false" aria-controls="crfab-items-' . $group->uid . '">')
 		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__open">' . plugin()->getIcons()->getSvg('headset'))
 		->and($html)->toContain('<span class="crfab-button__icon crfab-trigger__close">' . plugin()->getIcons()->getSvg('close'))
 		->and($html)->toContain('<span class="crfab-button__label">Contact us</span>')
@@ -125,7 +127,7 @@ test('names a group that has no label of its own', function () {
 	$menu = $frontend->renderGroup(makeGroup(['buttons' => twoButtons()]));
 	$stack = $frontend->renderGroup(makeGroup(['buttons' => twoButtons(), 'appearance' => ['layout' => 'stack']]));
 	// Nor a title, which the skip link would go by first
-	$untitled = makeGroup(['name' => '', 'buttons' => twoButtons()]);
+	$untitled = makeGroup(['title' => '', 'buttons' => twoButtons()]);
 
 	expect($menu)->toContain('<span class="crfab-button__label">Quick actions</span>')
 		->and($stack)->toContain('aria-label="Quick actions"')
@@ -153,10 +155,10 @@ test('renders links as links and page actions as buttons', function () {
 		['type' => 'copy', 'value' => 'SUMMER24'],
 	]]));
 
-	expect($html)->toMatch('/<a class="crfab-button" href="https:\/\/example\.com"[^>]* target="_blank"/')
-		->and($html)->toMatch('/<a class="crfab-button"[^>]* rel="noopener noreferrer"/')
-		->and($html)->toMatch('/<button type="button" class="crfab-button"[^>]* data-crfab-action="back-to-top"/')
-		->and($html)->toMatch('/<button type="button" class="crfab-button"[^>]* data-crfab-action="copy"/')
+	expect($html)->toMatch('/<a class="crfab-button[^"]*" href="https:\/\/example\.com"[^>]* target="_blank"/')
+		->and($html)->toMatch('/<a class="crfab-button[^"]*"[^>]* rel="noopener noreferrer"/')
+		->and($html)->toMatch('/<button type="button" class="crfab-button[^"]*"[^>]* data-crfab-action="back-to-top"/')
+		->and($html)->toMatch('/<button type="button" class="crfab-button[^"]*"[^>]* data-crfab-action="copy"/')
 		->and($html)->toContain('data-crfab-value="SUMMER24"')
 		->and($html)->toContain('data-crfab-feedback="Copied"');
 });
@@ -189,6 +191,60 @@ test('gives a button its own colors and icon', function () {
 	expect($html)->toContain('style="--crfab-bg: #128c7e; --crfab-fg: #fafafa;"')
 		->and($html)->toContain('<span class="crfab-button__icon">' . plugin()->getIcons()->getSvg('heart'))
 		->and(substr_count($html, 'style='))->toBe(2);
+});
+
+test('lets a button show its label its own way', function () {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup([
+		'appearance' => ['labelMode' => 'never'],
+		'buttons' => [
+			['type' => 'phone', 'value' => '+43 1 234', 'label' => 'Call us', 'labelMode' => 'always'],
+			['type' => 'email', 'value' => 'hello@example.com', 'label' => 'Write to us', 'labelMode' => 'hover'],
+			['type' => 'backToTop', 'label' => 'Up'],
+		],
+	]));
+
+	expect($html)->toMatch('/<a class="crfab-button crfab-button--label-always" href="tel:/')
+		->and($html)->toMatch('/<a class="crfab-button crfab-button--label-hover" href="mailto:/')
+		// A button without a way of its own goes by the group's, and so does the main button
+		->and($html)->toMatch('/<button type="button" class="crfab-button crfab-button--label-never"[^>]* data-crfab-action="back-to-top"/')
+		->and($html)->toContain('class="crfab-button crfab-trigger crfab-button--label-never"')
+		// The group still says what it shows, for a site's own styles
+		->and($html)->toContain('crfab--labels-never');
+});
+
+test('casts a shadow as large and in the color the group says, or none', function (string $shadow, ?string $class) {
+	$html = plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ['shadow' => $shadow, 'shadowColor' => '#1E3A8A']]));
+
+	if ($class === null) {
+		expect($html)->not->toContain('crfab--shadow')
+			->and($html)->not->toContain('--crfab-shadow-color');
+	} else {
+		expect($html)->toContain(" crfab--shadow $class\"")
+			->and($html)->toContain('--crfab-shadow-color: #1e3a8a;');
+	}
+})->with([
+	['none', null],
+	['small', 'crfab--shadow-small'],
+	['medium', 'crfab--shadow-medium'],
+	['large', 'crfab--shadow-large'],
+]);
+
+test('draws an outline around the buttons, in the group’s color or a button’s own', function () {
+	$frontend = plugin()->getFrontend();
+	$plain = $frontend->renderGroup(makeGroup(['appearance' => ['outlineColor' => '#ff0000']]));
+	$html = $frontend->renderGroup(makeGroup([
+		'appearance' => ['outlineWidth' => 2, 'outlineColor' => '#ff0000'],
+		'buttons' => [
+			['type' => 'phone', 'value' => '+43 1 234', 'outlineColor' => '#00ff00'],
+			['type' => 'backToTop'],
+		],
+	]));
+
+	// A group without one leaves it to the stylesheet, which draws none
+	expect($plain)->not->toContain('--crfab-outline')
+		->and($html)->toContain('--crfab-outline-width: 2px; --crfab-outline-color: #ff0000;')
+		->and($html)->toContain('style="--crfab-outline-color: #00ff00;"')
+		->and(substr_count($html, '--crfab-outline-color'))->toBe(2);
 });
 
 test('escapes what editors type', function () {
@@ -254,8 +310,8 @@ test('tells the script when a group stays once the visitor has scrolled far enou
 test('gives each group a skip link that says “Skip to:” and the group’s title', function () {
 	$settings = plugin()->getSettings();
 	$frontend = plugin()->getFrontend();
-	$contact = makeGroup(['name' => 'Contact Buttons', 'buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]);
-	$top = makeGroup(['name' => ' Back to top ', 'appearance' => ['layout' => 'stack']]);
+	$contact = makeGroup(['title' => 'Contact Buttons', 'buttons' => twoButtons(), 'appearance' => ['triggerLabel' => 'Contact us']]);
+	$top = makeGroup(['title' => ' Back to top ', 'appearance' => ['layout' => 'stack']]);
 
 	// The title the group has in the control panel, not the label of its main button
 	expect($frontend->getClientConfig($contact))->toMatchArray(['skip' => 'Skip to: Contact Buttons'])
@@ -263,12 +319,12 @@ test('gives each group a skip link that says “Skip to:” and the group’s ti
 		->and($frontend->getSkipLinkText($top))->toBe('Skip to: Back to top');
 
 	// A group without a title goes by its main button's label
-	$contact->name = '';
+	$contact->title = '';
 
 	expect($frontend->getSkipLinkText($contact))->toBe('Skip to: Contact us');
 
 	// In the site's language, with the title as the site translates it, or as it is where the site doesn't
-	$contact->name = 'Contact Buttons';
+	$contact->title = 'Contact Buttons';
 	$language = Craft::$app->language;
 	Craft::$app->language = 'de';
 
@@ -304,8 +360,8 @@ test('marks groups for one kind of device', function (string $devices, string $c
 ]);
 
 test('renders the groups a page gets, and registers what they need', function () {
-	createGroup(['name' => 'Everywhere']);
-	createGroup(['name' => 'Contact only', 'rules' => ['uriMode' => 'include', 'uris' => 'contact']]);
+	createGroup(['title' => 'Everywhere']);
+	createGroup(['title' => 'Contact only', 'rules' => ['uriMode' => 'include', 'uris' => 'contact']]);
 	plugin()->getSettings()->mobileBreakpoint = 900;
 
 	$view = Craft::$app->getView();
@@ -428,10 +484,10 @@ test('stays out of the control panel', function () {
 
 test('lets other plugins change a group’s markup', function () {
 	Event::on(Frontend::class, Frontend::EVENT_AFTER_RENDER_GROUP, function (RenderGroupEvent $event): void {
-		$event->html = str_replace('<div', '<div data-campaign="' . $event->group->name . '"', $event->html);
+		$event->html = str_replace('<div', '<div data-campaign="' . $event->group->title . '"', $event->html);
 	});
 
-	expect(plugin()->getFrontend()->renderGroup(makeGroup(['name' => 'Summer'])))->toContain('<div data-campaign="Summer" id="crfab-');
+	expect(plugin()->getFrontend()->renderGroup(makeGroup(['title' => 'Summer'])))->toContain('<div data-campaign="Summer" id="crfab-');
 });
 
 test('uses a project’s own template for the markup when it has one', function () {

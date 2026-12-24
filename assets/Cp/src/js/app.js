@@ -9,6 +9,8 @@ import { debounce, isAnimationField, pinMenus, previewData, screenOf } from './m
 
 const ACTION_BUTTON_HTML = 'fab-menu/groups/button-html'
 const ACTION_PREVIEW = 'fab-menu/groups/preview'
+// The fields of the group that the fields of a button go by
+const TRANSLATION_FIELDS = ['textTranslationMethod', 'valueTranslationMethod']
 // Where the browser keeps whether the preview was left showing
 const STORAGE_PREVIEW = 'fabMenu.previewShown'
 
@@ -303,6 +305,15 @@ class GroupEditor {
 	 */
 	fetchCard(key, data = new FormData()) {
 		data.append('key', key)
+
+		// Which of the button's fields differ by site goes by the group's translation methods, as they stand
+		for (const name of TRANSLATION_FIELDS) {
+			const value = fieldValue(this.form, name)
+
+			if (value !== null) {
+				data.append(name, value)
+			}
+		}
 
 		return Craft.sendActionRequest('POST', ACTION_BUTTON_HTML, { data }).then(response => {
 			const template = document.createElement('template')

@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Web\Twig;
 
-use ContentReactor\FabMenu\Models\Group;
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Plugin;
+use Craft;
 use craft\helpers\Template;
 use Twig\Markup;
 
@@ -28,20 +29,21 @@ class Variable
 	}
 
 	/**
-	 * Prints one group, whatever its rules say, by its ID or UID. Nothing for a group the plugin's edition leaves
-	 * off the site.
+	 * Prints one group, whatever its rules and its status say, by its ID or UID, with what it says on the current site.
+	 * Nothing for a group that isn't on the current site, or that the plugin's edition leaves off the site.
 	 */
 	public function renderGroup(Group|int|string $group): Markup
 	{
 		$groups = Plugin::getInstance()->getGroups();
+		$siteId = (int)Craft::$app->getSites()->getCurrentSite()->id;
 
 		if (is_int($group) || (is_string($group) && ctype_digit($group))) {
-			$group = $groups->getGroupById((int)$group);
+			$group = $groups->getGroupById((int)$group, $siteId);
 		} elseif (is_string($group)) {
-			$group = $groups->getGroupByUid($group);
+			$group = $groups->getGroupByUid($group, $siteId);
 		}
 
-		if (!$group instanceof Group || !$groups->isAvailable($group)) {
+		if (!$group instanceof Group || $group->siteId !== $siteId || !$groups->isAvailable($group)) {
 			return Template::raw('');
 		}
 
@@ -64,7 +66,7 @@ class Variable
 	}
 
 	/**
-	 * @return Group[] Every group, in order
+	 * @return Group[] Every group, in order, on the current site where they're on it
 	 */
 	public function getGroups(): array
 	{

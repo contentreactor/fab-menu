@@ -4,6 +4,7 @@
 	@var button \ContentReactor\FabMenu\Models\Button
 	@var key string What tells the button's fields apart from the other buttons': its ID, or a made-up key for a new one
 	@var expanded bool Whether the fields are showing
+	@var translation array|null Whether the label and the text options, and the value, differ by site, and how
 #}
 {% import '_includes/forms' as forms %}
 
@@ -11,6 +12,9 @@
 {% set action = button.getAction() %}
 {% set expanded = (expanded ?? false) or button.hasErrors() %}
 {% set valueField = action ? action.valueField() : null %}
+{% set textOptions = button.getTextOptionNames() %}
+{% set texts = translation.texts ?? {translatable: false, description: null} %}
+{% set values = translation.values ?? {translatable: false, description: null} %}
 
 {% set actionOptions = [] %}
 {% for category, actions in plugin.actions.getActionsByCategory() %}
@@ -74,6 +78,8 @@
 					errors: button.getErrors('label'),
 					fieldClass: 'width-50',
 					inputAttributes: {data: {'crfab-label': true}},
+					translatable: texts.translatable,
+					translationDescription: texts.description,
 				}) }}
 
 				{% if valueField %}
@@ -88,12 +94,15 @@
 						required: valueField.required ?? true,
 						errors: button.getErrors('value'),
 						fieldClass: 'width-100',
+						translatable: values.translatable,
+						translationDescription: values.description,
 					}) }}
 				{% endif %}
 
 				{% for field in (action ? action.optionFields() : []) %}
 					{% set optionName = "options[#{button.type}][#{field.name}]" %}
 					{% set optionId = "option-#{field.name}" %}
+					{% set optionTranslatable = field.name in textOptions and texts.translatable %}
 					{% if field.type == 'lightswitch' %}
 						{{ forms.lightswitchField({
 							label: field.label,
@@ -113,6 +122,8 @@
 							placeholder: field.placeholder ?? null,
 							rows: 3,
 							fieldClass: 'width-100',
+							translatable: optionTranslatable,
+							translationDescription: texts.description,
 						}) }}
 					{% else %}
 						{{ forms.textField({
@@ -123,6 +134,8 @@
 							value: button.getOption(field.name),
 							placeholder: field.placeholder ?? null,
 							fieldClass: 'width-100',
+							translatable: optionTranslatable,
+							translationDescription: texts.description,
 						}) }}
 					{% endif %}
 				{% endfor %}
@@ -161,6 +174,26 @@
 					name: 'iconColor',
 					value: button.iconColor,
 					errors: button.getErrors('iconColor'),
+					fieldClass: 'width-50',
+				}) }}
+
+				{{ forms.colorField({
+					label: 'Outline color'|t('fab-menu'),
+					instructions: 'Blank for the group’s color. Shows where the group has an outline.'|t('fab-menu'),
+					id: 'outlineColor',
+					name: 'outlineColor',
+					value: button.outlineColor,
+					errors: button.getErrors('outlineColor'),
+					fieldClass: 'width-50',
+				}) }}
+
+				{{ forms.selectField({
+					label: 'Show label'|t('fab-menu'),
+					id: 'labelMode',
+					name: 'labelMode',
+					options: {'': 'As the group shows them'|t('fab-menu')}|merge(constant('ContentReactor\\FabMenu\\Enums\\LabelMode::Hover').options()),
+					value: button.labelMode,
+					errors: button.getErrors('labelMode'),
 					fieldClass: 'width-50',
 				}) }}
 			</div>

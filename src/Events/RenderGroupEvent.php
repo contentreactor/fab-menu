@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Events;
 
-use ContentReactor\FabMenu\Models\Group;
+use ContentReactor\FabMenu\Elements\Group;
 use yii\base\Event;
 
 /**

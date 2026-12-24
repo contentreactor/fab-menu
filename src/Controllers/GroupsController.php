@@ -3,23 +3,35 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Controllers;
 
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Enums\AnimationStart;
 use ContentReactor\FabMenu\Models\{
 	Appearance,
 	Button,
-	Group,
 	Rules,
+	SiteTargeting,
 };
 use ContentReactor\FabMenu\Plugin;
 use ContentReactor\FabMenu\Web\Assets\Cp\CpAsset;
 use Craft;
+use craft\base\Field;
+use craft\db\{
+	Query,
+	Table,
+};
 use craft\enums\CmsEdition;
 use craft\helpers\{
+	Cp,
+	ElementHelper,
 	Html,
 	Json,
 	UrlHelper,
 };
-use craft\models\UserGroup;
+use craft\models\{
+	Site,
+	SiteGroup,
+	UserGroup,
+};
 use craft\web\{
 	Controller,
 	View,
@@ -49,10 +61,10 @@ class GroupsController extends Controller
 
 	public function actionIndex(): Response
 	{
-		$sites = Craft::$app->getSites();
 		$isMultiSite = Craft::$app->getIsMultiSite();
 		$groups = Plugin::getInstance()->getGroups();
-		$all = $groups->getAllGroups();
+		// Each group with its name on the site the control panel is on, where it's on that one
+		$all = $groups->getAllGroups($this->requestedSite()->id);
 
 		// Lite on a site with more groups than it shows. Which ones it leaves off goes by their place in the list,
 		// and a drag changes that without a word to this screen. So every row says what it is in either place,
@@ -63,23 +75,23 @@ class GroupsController extends Controller
 		// The table prints its cells as markup, so what goes into them is encoded here
 		$tableData = array_map(static fn(Group $group): array => [
 			'id' => $group->id,
-			'title' => $group->name,
+			'title' => (string)$group->title,
 			'url' => $group->getCpEditUrl(),
-			'status' => $group->enabled,
+			'status' => $group->isLive(),
 			'place' => $held
 				? Html::tag('span', Html::encode($group->enabled ? Craft::t('app', 'Live') : Craft::t('app', 'Disabled')), ['class' => 'crfab-held__first'])
 					. Html::tag('span', Html::encode($heldReason), ['class' => 'crfab-held__rest'])
 				: null,
 			'buttons' => count($group->getButtons()),
 			'position' => Html::encode($group->getAppearance()->getPosition()->label()),
-			'site' => Html::encode($group->getSite()?->getUiLabel() ?? Craft::t(Plugin::HANDLE, 'All sites')),
+			'sites' => Html::encode($group->getSiteTargeting()->describe()),
 		], $all);
 
 		$this->view->registerAssetBundle(CpAsset::class);
 
 		return $this->renderTemplate(Plugin::HANDLE . '/groups/_index.twig', [
 			'tableData' => $tableData,
-			'isMultiSite' => $isMultiSite && count($sites->getAllSites()) > 1,
+			'isMultiSite' => $isMultiSite,
 			'held' => $held,
 			'canCreate' => $groups->canCreateGroup(),
 			// Lite says where it stops once it has: at its one group, and at the ones a site has left from Pro
@@ -97,25 +109,50 @@ class GroupsController extends Controller
 	public function actionEdit(?int $groupId = null, ?Group $group = null): Response
 	{
 		$plugin = Plugin::getInstance();
+		$site = $this->requestedSite();
 
 		if ($group === null) {
 			if ($groupId !== null) {
-				$group = $plugin->getGroups()->getGroupById($groupId);
+				$group = $plugin->getGroups()->getGroupById($groupId, $site->id);
 
 				if ($group === null) {
 					throw new NotFoundHttpException('Group not found');
+				}
+
+				// A group that isn't on the site asked for is edited on one it's on: that it's stored on, as a group whose
+				// picks no site matches any more is still on the sites it was on
+				if ($group->siteId !== $site->id) {
+					$on = (new Query())
+						->select(['siteId'])
+						->from(Table::ELEMENTS_SITES)
+						->where(['elementId' => $group->id])
+						->column();
+					$siteIds = array_values(array_filter(
+						Craft::$app->getSites()->getEditableSiteIds(),
+						static fn(int $siteId): bool => in_array($siteId, array_map('intval', $on), true),
+					));
+
+					if ($siteIds === []) {
+						throw new ForbiddenHttpException('User not authorized to edit this group on any of its sites.');
+					}
+
+					return $this->redirect(UrlHelper::cpUrl(Plugin::HANDLE . '/groups/' . $group->id, [
+						'site' => Craft::$app->getSites()->getSiteById($siteIds[0], true)?->handle,
+					]));
 				}
 			} else {
 				if (!$plugin->getGroups()->canCreateGroup()) {
 					throw new ForbiddenHttpException(Plugin::liteMessage());
 				}
 
-				$group = new Group();
+				$group = new Group(['siteId' => $site->id]);
 			}
 		}
 
 		$isNew = $group->id === null;
-		$title = $isNew ? Craft::t(Plugin::HANDLE, 'Create a new group') : $group->name;
+		$isMultiSite = Craft::$app->getIsMultiSite();
+		$title = $isNew ? Craft::t(Plugin::HANDLE, 'Create a new group') : (string)$group->title;
+		$site = $group->getSite();
 
 		$this->view->registerAssetBundle(CpAsset::class);
 
@@ -123,7 +160,12 @@ class GroupsController extends Controller
 			'group' => $group,
 			'appearance' => $group->getAppearance(),
 			'rules' => $group->getRules(),
+			'siteTargeting' => $group->getSiteTargeting(),
 			'isNew' => $isNew,
+			'isMultiSite' => $isMultiSite,
+			'site' => $site,
+			// What the fields that differ by site say about it
+			'translation' => self::translation($group->textTranslationMethod, $group->valueTranslationMethod),
 			'isPro' => $plugin->isPro(),
 			// The effects of an animation the edition has, and the ones it shows out of reach
 			'animationOptions' => $plugin->getAnimations()->getOptions(),
@@ -133,17 +175,21 @@ class GroupsController extends Controller
 				static fn(UserGroup $userGroup): array => ['label' => $userGroup->name, 'value' => $userGroup->uid],
 				Craft::$app->edition->value >= CmsEdition::Pro->value ? Craft::$app->getUserGroups()->getAllGroups() : [],
 			),
+			...($isMultiSite ? self::siteOptions() : []),
 		];
+
+		// Where the screen goes back to, on this site
+		$siteParams = $isMultiSite ? ['site' => $site->handle] : [];
 
 		$response = $this->asCpScreen()
 			->title($title)
 			->selectedSubnavItem('groups')
 			->addCrumb(Craft::t(Plugin::HANDLE, 'FAB Menu'), UrlHelper::cpUrl(Plugin::HANDLE))
 			->action(Plugin::HANDLE . '/groups/save')
-			->redirectUrl(UrlHelper::cpUrl(Plugin::HANDLE))
+			->redirectUrl(UrlHelper::cpUrl(Plugin::HANDLE, $siteParams))
 			// What Ctrl/Command + S does: a screen only gets that shortcut from an action that asks for it
 			->addAltAction(Craft::t('app', 'Save and continue editing'), [
-				'redirect' => Plugin::HANDLE . '/groups/{id}',
+				'redirect' => Plugin::HANDLE . '/groups/{id}' . ($siteParams !== [] ? '?' . http_build_query($siteParams) : ''),
 				'shortcut' => true,
 				'retainScroll' => true,
 			])
@@ -164,9 +210,31 @@ class GroupsController extends Controller
 					'url' => '#visibility',
 					'class' => $group->hasErrors('rules') ? 'error' : null,
 				],
+				// Which sites the group is on, and how what it says differs between them
+				...($isMultiSite ? ['sites' => [
+					'label' => Craft::t(Plugin::HANDLE, 'Sites'),
+					'url' => '#sites',
+					'class' => $group->hasErrors('siteTargeting') || $group->hasErrors('textTranslationMethod') || $group->hasErrors('valueTranslationMethod') ? 'error' : null,
+				]] : []),
 			])
 			->contentTemplate(Plugin::HANDLE . '/groups/_edit.twig', $variables)
 			->metaSidebarTemplate(Plugin::HANDLE . '/groups/_sidebar.twig', $variables);
+
+		// The sites the group can be edited on, each with its status there. A new one can be started on any.
+		if ($isMultiSite) {
+			$statuses = $isNew ? [] : ElementHelper::siteStatusesForElement($group, true);
+			$selectable = [];
+
+			foreach (Craft::$app->getSites()->getEditableSites() as $editable) {
+				if ($isNew) {
+					$selectable[] = $editable;
+				} elseif (isset($statuses[$editable->id])) {
+					$selectable[] = ['site' => $editable, 'status' => $statuses[$editable->id] ? Group::STATUS_ENABLED : Group::STATUS_DISABLED];
+				}
+			}
+
+			$response->site($site)->selectableSites($selectable);
+		}
 
 		if (!$isNew) {
 			$response->addAltAction(Craft::t('app', 'Delete'), [
@@ -174,7 +242,7 @@ class GroupsController extends Controller
 				'redirect' => Plugin::HANDLE,
 				'destructive' => true,
 				'confirm' => Craft::t(Plugin::HANDLE, 'Are you sure you want to delete “{name}” and its buttons?', [
-					'name' => $group->name,
+					'name' => (string)$group->title,
 				]),
 			]);
 		}
@@ -259,11 +327,18 @@ class GroupsController extends Controller
 			$button->id = is_numeric($values['id'] ?? null) ? (int)$values['id'] : null;
 		}
 
+		// What the fields that differ by site say about it goes by the group's translation methods as they stand
+		$methods = array_map(
+			fn(string $name): string => self::translationMethod($this->request->getBodyParam($name), Group::DEFAULT_TRANSLATION_METHOD),
+			['textTranslationMethod', 'valueTranslationMethod'],
+		);
+
 		$view = $this->getView();
 		$html = $view->renderTemplate(Plugin::HANDLE . '/groups/_button.twig', [
 			'button' => $button,
 			'key' => $key,
 			'expanded' => true,
+			'translation' => self::translation(...$methods),
 		], View::TEMPLATE_MODE_CP);
 
 		return $this->asJson([
@@ -312,33 +387,48 @@ class GroupsController extends Controller
 	}
 
 	/**
-	 * Builds the group the edit screen posted: the stored one with the posted values on top, or a new one.
+	 * Builds the group the edit screen posted: the stored one, on the site it was edited on, with the posted values on
+	 * top, or a new one.
 	 */
 	private function groupFromPost(): Group
 	{
-		$groups = Plugin::getInstance()->getGroups();
 		$groupId = $this->request->getBodyParam('groupId');
+		$site = $this->postedSite();
 
 		if ($groupId) {
-			$stored = $groups->getGroupById((int)$groupId);
+			// Loaded afresh, so the groups the plugin has loaded stay as they are until this one has been saved
+			$group = Group::find()->id((int)$groupId)->siteId($site->id)->status(null)->one();
 
-			if ($stored === null) {
+			if ($group === null) {
 				throw new BadRequestHttpException('Invalid group ID: ' . $groupId);
 			}
-
-			// The stored group stays as it is until the posted one has been saved
-			$group = clone $stored;
-			$group->setAppearance(clone $stored->getAppearance());
-			$group->setRules(clone $stored->getRules());
 		} else {
-			$group = new Group();
+			$group = new Group(['siteId' => $site->id]);
 		}
 
-		$siteId = $this->request->getBodyParam('siteId');
-
-		$group->name = trim((string)$this->request->getBodyParam('name', $group->name));
+		$group->title = trim((string)$this->request->getBodyParam('title', $group->title));
 		$group->enabled = (bool)$this->request->getBodyParam('enabled', $group->enabled);
-		$group->siteId = is_numeric($siteId) ? (int)$siteId : null;
+
+		$enabledForSite = $this->request->getBodyParam('enabledForSite');
+
+		if ($enabledForSite !== null) {
+			$group->setEnabledForSite((bool)$enabledForSite);
+		}
+
+		// The Sites tab, which only multi-site installs have
+		$siteTargeting = $this->request->getBodyParam('siteTargeting');
+
+		if (is_array($siteTargeting)) {
+			$group->getSiteTargeting()->setAttributes($siteTargeting);
+		}
+
+		foreach (['textTranslationMethod', 'valueTranslationMethod'] as $name) {
+			$method = $this->request->getBodyParam($name);
+
+			if (is_string($method)) {
+				$group->$name = $method;
+			}
+		}
 
 		$appearance = $this->request->getBodyParam('appearance');
 
@@ -409,6 +499,10 @@ class GroupsController extends Controller
 			$errors["rules.$attribute"] = $messages;
 		}
 
+		foreach ($group->getSiteTargeting()->getErrors() as $attribute => $messages) {
+			$errors["siteTargeting.$attribute"] = $messages;
+		}
+
 		foreach ($group->getButtons() as $index => $button) {
 			foreach ($button->getErrors() as $attribute => $messages) {
 				$errors["buttons.$index.$attribute"] = $messages;
@@ -416,5 +510,99 @@ class GroupsController extends Controller
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * @return Site The site the control panel asks for, which the user may edit, or the first one they may
+	 * @throws ForbiddenHttpException for a user who may edit no site at all
+	 */
+	private function requestedSite(): Site
+	{
+		$site = Cp::requestedSite();
+
+		if ($site === null) {
+			throw new ForbiddenHttpException('User not authorized to edit content in any sites.');
+		}
+
+		return $site;
+	}
+
+	/**
+	 * @return Site The site the edit screen posted the group for, which the user has to be allowed to edit
+	 */
+	private function postedSite(): Site
+	{
+		$siteId = $this->request->getBodyParam('siteId');
+		$sites = Craft::$app->getSites();
+
+		if ($siteId === null || $siteId === '') {
+			$site = $sites->getPrimarySite();
+		} else {
+			$site = is_numeric($siteId) ? $sites->getSiteById((int)$siteId, true) : null;
+
+			if ($site === null) {
+				throw new BadRequestHttpException('Invalid site ID: ' . (is_scalar($siteId) ? $siteId : ''));
+			}
+		}
+
+		if (!in_array($site->id, $sites->getEditableSiteIds(), false)) {
+			throw new ForbiddenHttpException('User not authorized to edit content in this site.');
+		}
+
+		return $site;
+	}
+
+	/**
+	 * @return array<string, mixed> The site groups, languages and sites a group can be on, as checkbox options, and the
+	 *   translation methods. A list with a single entry is left out: what it would pick, the sites pick as well.
+	 */
+	private static function siteOptions(): array
+	{
+		$sites = Craft::$app->getSites();
+		$languages = SiteTargeting::languageOptions();
+
+		return [
+			'siteGroupOptions' => count($sites->getAllGroups()) > 1 ? array_map(
+				static fn(SiteGroup $group): array => ['label' => Craft::t('site', $group->getName()), 'value' => $group->uid],
+				$sites->getAllGroups(),
+			) : [],
+			'languageOptions' => count($languages) > 1 ? array_map(
+				static fn(string $language, string $name): array => ['label' => $name, 'value' => $language],
+				array_keys($languages),
+				$languages,
+			) : [],
+			'siteOptions' => array_map(
+				static fn(Site $site): array => ['label' => $site->getUiLabel(), 'value' => $site->uid],
+				$sites->getAllSites(true),
+			),
+			'translationMethodOptions' => array_map(
+				static fn(string $method, string $label): array => ['label' => $label, 'value' => $method],
+				array_keys(Group::translationMethodOptions()),
+				Group::translationMethodOptions(),
+			),
+		];
+	}
+
+	/**
+	 * @return array{texts: array{translatable: bool, description: string|null}, values: array{translatable: bool, description: string|null}}
+	 *   Whether the fields of the texts and of the values differ by site, and how, for the indicator Craft shows by
+	 *   a translatable field's label
+	 */
+	private static function translation(string $textMethod, string $valueMethod): array
+	{
+		$describe = static fn(string $method): array => [
+			'translatable' => $method !== Field::TRANSLATION_METHOD_NONE,
+			'description' => ElementHelper::translationDescription($method),
+		];
+
+		return [
+			'texts' => $describe($textMethod),
+			'values' => $describe($valueMethod),
+		];
+	}
+
+	private static function translationMethod(mixed $method, string $default): string
+	{
+		return is_string($method) && in_array($method, Group::TRANSLATION_METHODS, true) ? $method : $default;
 	}
 }

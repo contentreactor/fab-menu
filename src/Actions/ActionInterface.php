@@ -43,8 +43,12 @@ interface ActionInterface
 	/**
 	 * Describes the action's own options, which are stored with the button and read with {@see Button::getOption()}.
 	 *
-	 * @return list<array{name: string, type: string, label: string, instructions?: string, placeholder?: string, default?: mixed}>
-	 *   `type` is `text`, `textarea` or `lightswitch`
+	 * Options are stored for each site. The ones that are texts, like a message, are translated along with the
+	 * button's label, as the group's text translation method says. The others are the same on every site.
+	 *
+	 * @return list<array{name: string, type: string, label: string, instructions?: string, placeholder?: string, default?: mixed, translatable?: bool}>
+	 *   `type` is `text`, `textarea` or `lightswitch`. `translatable` says whether the option is a text, which by
+	 *   default the ones of `text` and `textarea` fields are.
 	 */
 	public function optionFields(): array;
 

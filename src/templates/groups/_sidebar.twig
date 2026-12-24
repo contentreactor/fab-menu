@@ -1,8 +1,9 @@
 {#
 	The sidebar of the group edit screen: what decides whether the group is live, and the preview under it.
 
-	@var group \ContentReactor\FabMenu\Models\Group
+	@var group \ContentReactor\FabMenu\Elements\Group The group, on the site it's edited on
 	@var isNew bool
+	@var isMultiSite bool
 	@var available bool Whether the plugin's edition works with the group
 #}
 {% import '_includes/forms' as forms %}
@@ -16,18 +17,13 @@
 		warning: available ? null : 'This group is not on the site: FAB Menu Lite shows the first group in the list, and FAB Menu Pro all of them.'|t('fab-menu'),
 	}) }}
 
-	{% if craft.app.getIsMultiSite() %}
-		{% set siteOptions = [{label: 'All sites'|t('fab-menu'), value: ''}] %}
-		{% for site in craft.app.sites.getAllSites() %}
-			{% set siteOptions = siteOptions|merge([{label: site.getUiLabel(), value: site.id}]) %}
-		{% endfor %}
-		{{ forms.selectField({
-			label: 'Site'|t('fab-menu'),
-			id: 'siteId',
-			name: 'siteId',
-			options: siteOptions,
-			value: group.siteId ?? '',
-			errors: group.getErrors('siteId'),
+	{# The switch above is for every site, this one for the site the group is edited on #}
+	{% if isMultiSite %}
+		{{ forms.lightswitchField({
+			label: 'Enabled on {site}'|t('fab-menu', {site: group.getSite().getUiLabel()}),
+			id: 'enabledForSite',
+			name: 'enabledForSite',
+			on: group.getEnabledForSite() ?? true,
 		}) }}
 	{% endif %}
 </div>

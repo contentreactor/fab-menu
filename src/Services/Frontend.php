@@ -3,12 +3,17 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Services;
 
-use ContentReactor\FabMenu\Enums\Device;
+use ContentReactor\FabMenu\Elements\Group;
+use ContentReactor\FabMenu\Enums\{
+	Device,
+	LabelMode,
+	Shadow,
+};
 use ContentReactor\FabMenu\Events\RenderGroupEvent;
 use ContentReactor\FabMenu\Models\{
 	Animation,
+	Appearance,
 	Button,
-	Group,
 	RequestContext,
 };
 use ContentReactor\FabMenu\Plugin;
@@ -120,7 +125,7 @@ class Frontend extends Component
 			'buttons' => array_map(fn(Button $button): array => [
 				'button' => $button,
 				'tag' => $button->getUrl() !== null ? 'a' : 'button',
-				'attributes' => $this->getButtonAttributes($button),
+				'attributes' => $this->getButtonAttributes($button, $appearance),
 				'icon' => (string)$icons->getSvg($button->getIconHandle()),
 				'label' => $button->getDisplayLabel(),
 			], $buttons),
@@ -129,7 +134,7 @@ class Frontend extends Component
 					'type' => 'button',
 					// Where the group's skip link leads
 					'id' => 'crfab-trigger-' . $key,
-					'class' => ['crfab-button', 'crfab-trigger'],
+					'class' => ['crfab-button', 'crfab-trigger', 'crfab-button--label-' . $appearance->getLabelMode()->value],
 					'aria' => [
 						'expanded' => 'false',
 						'controls' => $itemsId,
@@ -338,6 +343,7 @@ class Frontend extends Component
 		// The effect the edition plays, and on Pro how long and how far it goes
 		$animation = $appearance->getAnimationInForce();
 		$designed = $animation !== null && Plugin::getInstance()->isPro();
+		$shadow = $appearance->getShadow();
 
 		return [
 			'id' => 'crfab-' . $key,
@@ -351,7 +357,8 @@ class Frontend extends Component
 				'crfab--labels-' . $appearance->getLabelMode()->value,
 				// One of the plugin's own effects is a class its stylesheet knows
 				$animation !== null && !$animation->isRegistered() ? 'crfab--' . $animation->handle : null,
-				$appearance->shadow ? 'crfab--shadow' : null,
+				$shadow !== Shadow::None ? 'crfab--shadow' : null,
+				$shadow !== Shadow::None ? 'crfab--shadow-' . $shadow->value : null,
 				$rules->getDevices() !== Device::All ? 'crfab--' . $rules->getDevices()->value . '-only' : null,
 			])),
 			// A stack is a group of buttons by that name. A menu has its name on its main button, and would have it
@@ -370,6 +377,11 @@ class Frontend extends Component
 				'--crfab-size' => $appearance->getButtonSize() . 'px',
 				'--crfab-radius' => $appearance->getRadius(),
 				'--crfab-label-radius' => $appearance->getLabelRadius(),
+				...($shadow !== Shadow::None ? ['--crfab-shadow-color' => $appearance->shadowColor] : []),
+				...($appearance->outlineWidth > 0 ? [
+					'--crfab-outline-width' => $appearance->outlineWidth . 'px',
+					'--crfab-outline-color' => $appearance->outlineColor,
+				] : []),
 				'--crfab-x' => $appearance->offsetX . 'px',
 				'--crfab-y' => $appearance->offsetY . 'px',
 				...($mobile ? [
@@ -394,20 +406,23 @@ class Frontend extends Component
 	}
 
 	/**
+	 * @param Appearance|null $appearance The appearance of the button's group, whose labels show on hover without one
 	 * @return array<string, mixed>
 	 */
-	public function getButtonAttributes(Button $button): array
+	public function getButtonAttributes(Button $button, ?Appearance $appearance = null): array
 	{
 		$url = $button->getUrl();
+		$labelMode = $button->getLabelMode() ?? $appearance?->getLabelMode() ?? LabelMode::Hover;
 
 		$attributes = [
-			'class' => ['crfab-button'],
+			'class' => ['crfab-button', 'crfab-button--label-' . $labelMode->value],
 			'data' => [
 				'crfab-type' => $button->type,
 			],
 			'style' => array_filter([
 				'--crfab-bg' => $button->backgroundColor,
 				'--crfab-fg' => $button->iconColor,
+				'--crfab-outline-color' => $button->outlineColor,
 			]),
 		];
 
@@ -432,12 +447,12 @@ class Frontend extends Component
 	}
 
 	/**
-	 * @return string What the group's skip link says: “Skip to:” and the group's title, in the site's language. The
-	 *   title goes through the site's translations, and a group without one goes by the label of its main button.
+	 * @return string What the group's skip link says: “Skip to:” and the group's name on its site, in the site's
+	 *   language. The name goes through the site's translations too, and a group without one goes by its label.
 	 */
 	public function getSkipLinkText(Group $group): string
 	{
-		$name = trim($group->name);
+		$name = trim((string)$group->title);
 		$label = $name !== '' ? Craft::t('site', $name) : $this->getGroupLabel($group);
 
 		return Craft::t(Plugin::HANDLE, 'Skip to: {label}', ['label' => $label]);

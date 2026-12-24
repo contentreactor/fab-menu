@@ -1,12 +1,19 @@
 {#
 	The content of the group edit screen: one pane per tab.
 
-	@var group \ContentReactor\FabMenu\Models\Group
+	@var group \ContentReactor\FabMenu\Elements\Group The group, on the site it's edited on
 	@var appearance \ContentReactor\FabMenu\Models\Appearance
 	@var rules \ContentReactor\FabMenu\Models\Rules
+	@var siteTargeting \ContentReactor\FabMenu\Models\SiteTargeting
 	@var isNew bool
+	@var isMultiSite bool Whether there's a Sites tab, and fields that differ by site
+	@var translation array Whether the texts and the values differ by site, and how, for the fields that have them
 	@var isPro bool Whether the plugin is on its Pro edition, which has the dates and the opening hours
 	@var userGroupOptions array The user groups a group can be limited to, as checkbox options with their UIDs
+	@var siteGroupOptions array The site groups a group can be on, as checkbox options with their UIDs, on multi-site installs
+	@var languageOptions array The languages a group can be on, as checkbox options, on multi-site installs
+	@var siteOptions array The sites a group can be on, as checkbox options with their UIDs, on multi-site installs
+	@var translationMethodOptions array How the texts and values can differ by site, on multi-site installs
 #}
 {% import '_includes/forms' as forms %}
 
@@ -33,18 +40,22 @@
 } %}
 
 {{ group.id ? hiddenInput('groupId', group.id) }}
+{# The site the group is edited on, which what it says is saved for #}
+{{ hiddenInput('siteId', group.siteId) }}
 
 <div id="buttons">
 	{{ forms.textField({
 		first: true,
 		label: 'Name'|t('fab-menu'),
 		instructions: 'What the group is called in the control panel. On the site, its skip link says “Skip to:” and this name, which goes through the site’s translations.'|t('fab-menu'),
-		id: 'name',
-		name: 'name',
-		value: group.name,
-		errors: group.getErrors('name'),
+		id: 'title',
+		name: 'title',
+		value: group.title,
+		errors: group.getErrors('title'),
 		required: true,
 		autofocus: isNew,
+		translatable: translation.texts.translatable,
+		translationDescription: translation.texts.description,
 	}) }}
 
 	<hr>
@@ -68,6 +79,7 @@
 				button: button,
 				key: button.id ?: "new#{loop.index}",
 				expanded: false,
+				translation: translation,
 			} only %}
 		{% endfor %}
 	</div>
@@ -129,6 +141,19 @@
 				errors: appearance.getErrors('offsetY'),
 				fieldClass: 'width-50',
 				fieldAttributes: {data: {'crfab-if': offsetYIf}},
+			}) }}
+
+			{{ forms.textField({
+				label: appearance.getAttributeLabel('zIndex'),
+				instructions: 'The `z-index` of the group. Raise it if something on the site covers the buttons.'|t('fab-menu'),
+				id: 'zIndex',
+				name: 'zIndex',
+				type: 'number',
+				min: 0,
+				size: 10,
+				value: appearance.zIndex,
+				errors: appearance.getErrors('zIndex'),
+				fieldClass: 'width-50',
 			}) }}
 
 			{{ forms.lightswitchField({
@@ -232,6 +257,8 @@
 				maxlength: 100,
 				errors: appearance.getErrors('triggerLabel'),
 				fieldClass: 'width-100',
+				translatable: translation.texts.translatable,
+				translationDescription: translation.texts.description,
 			}) }}
 
 			{% set triggerIconInput %}
@@ -254,9 +281,13 @@
 
 		<hr>
 
+		{# How the buttons look, in Craft's sections: a heading for each, and a row of fields under it. Under its
+		   section's heading a field needs only a short label; its errors still name it in full. #}
 		<div class="flex-fields">
+			<h2>{{ 'Buttons'|t('fab-menu') }}</h2>
+
 			{{ forms.selectField({
-				label: appearance.getAttributeLabel('size'),
+				label: 'Size'|t('fab-menu'),
 				id: 'size',
 				name: 'size',
 				options: constant(enums ~ 'Size::Medium').options(),
@@ -266,7 +297,7 @@
 			}) }}
 
 			{{ forms.selectField({
-				label: appearance.getAttributeLabel('shape'),
+				label: 'Shape'|t('fab-menu'),
 				id: 'shape',
 				name: 'shape',
 				options: constant(enums ~ 'Shape::Circle').options(),
@@ -275,8 +306,29 @@
 				fieldClass: 'width-25',
 			}) }}
 
+			{{ forms.colorField({
+				label: 'Color'|t('fab-menu'),
+				id: 'backgroundColor',
+				name: 'backgroundColor',
+				value: appearance.backgroundColor,
+				errors: appearance.getErrors('backgroundColor'),
+				fieldClass: 'width-25',
+			}) }}
+
+			{{ forms.colorField({
+				label: 'Icon color'|t('fab-menu'),
+				id: 'iconColor',
+				name: 'iconColor',
+				value: appearance.iconColor,
+				errors: appearance.getErrors('iconColor'),
+				fieldClass: 'width-25',
+			}) }}
+
+			<h2>{{ 'Labels'|t('fab-menu') }}</h2>
+
 			{{ forms.selectField({
-				label: appearance.getAttributeLabel('labelMode'),
+				label: 'Show'|t('fab-menu'),
+				tip: 'Screen readers always get them.'|t('fab-menu'),
 				id: 'labelMode',
 				name: 'labelMode',
 				options: constant(enums ~ 'LabelMode::Hover').options(),
@@ -285,37 +337,72 @@
 				fieldClass: 'width-25',
 			}) }}
 
-			{% for color in ['backgroundColor', 'iconColor', 'labelBackgroundColor', 'labelColor'] %}
-				{{ forms.colorField({
-					label: appearance.getAttributeLabel(color),
-					id: color,
-					name: color,
-					value: attribute(appearance, color),
-					errors: appearance.getErrors(color),
-					fieldClass: 'width-25',
-				}) }}
-			{% endfor %}
-
-			{{ forms.lightswitchField({
-				label: appearance.getAttributeLabel('shadow'),
-				id: 'shadow',
-				name: 'shadow',
-				on: appearance.shadow,
-				errors: appearance.getErrors('shadow'),
-				fieldClass: 'width-50',
+			{{ forms.colorField({
+				label: 'Background color'|t('fab-menu'),
+				id: 'labelBackgroundColor',
+				name: 'labelBackgroundColor',
+				value: appearance.labelBackgroundColor,
+				errors: appearance.getErrors('labelBackgroundColor'),
+				fieldClass: 'width-25',
 			}) }}
 
+			{{ forms.colorField({
+				label: 'Text color'|t('fab-menu'),
+				id: 'labelColor',
+				name: 'labelColor',
+				value: appearance.labelColor,
+				errors: appearance.getErrors('labelColor'),
+				fieldClass: 'width-25',
+			}) }}
+
+			<h2>{{ 'Shadow'|t('fab-menu') }}</h2>
+
+			{{ forms.selectField({
+				label: 'Size'|t('fab-menu'),
+				id: 'shadow',
+				name: 'shadow',
+				options: constant(enums ~ 'Shadow::Medium').options(),
+				value: appearance.shadow,
+				errors: appearance.getErrors('shadow'),
+				fieldClass: 'width-25',
+			}) }}
+
+			{{ forms.colorField({
+				label: 'Color'|t('fab-menu'),
+				id: 'shadowColor',
+				name: 'shadowColor',
+				value: appearance.shadowColor,
+				errors: appearance.getErrors('shadowColor'),
+				fieldClass: 'width-25',
+				fieldAttributes: {data: {'crfab-if': 'appearance[shadow]!=none'}},
+			}) }}
+
+			<h2>{{ 'Outline'|t('fab-menu') }}</h2>
+
 			{{ forms.textField({
-				label: appearance.getAttributeLabel('zIndex'),
-				instructions: 'The `z-index` of the group. Raise it if something on the site covers the buttons.'|t('fab-menu'),
-				id: 'zIndex',
-				name: 'zIndex',
+				label: 'Width'|t('fab-menu'),
+				tip: '0 for none.'|t('fab-menu'),
+				id: 'outlineWidth',
+				name: 'outlineWidth',
 				type: 'number',
 				min: 0,
-				size: 10,
-				value: appearance.zIndex,
-				errors: appearance.getErrors('zIndex'),
-				fieldClass: 'width-50',
+				max: 10,
+				size: 4,
+				unit: 'px',
+				value: appearance.outlineWidth,
+				errors: appearance.getErrors('outlineWidth'),
+				fieldClass: 'width-25',
+			}) }}
+
+			{{ forms.colorField({
+				label: 'Color'|t('fab-menu'),
+				tip: 'Buttons can have their own.'|t('fab-menu'),
+				id: 'outlineColor',
+				name: 'outlineColor',
+				value: appearance.outlineColor,
+				errors: appearance.getErrors('outlineColor'),
+				fieldClass: 'width-25',
+				fieldAttributes: {data: {'crfab-if': 'appearance[outlineWidth]!=0'}},
 			}) }}
 		</div>
 
@@ -648,6 +735,90 @@
 		</div>
 	{% endnamespace %}
 </div>
+
+{% if isMultiSite %}
+	<div id="sites" class="hidden">
+		{% namespace 'siteTargeting' %}
+			<div class="flex-fields">
+				{{ forms.lightswitchField({
+					label: 'All sites'|t('fab-menu'),
+					instructions: 'The group is on every site, the ones added later included.'|t('fab-menu'),
+					id: 'allSites',
+					name: 'allSites',
+					on: siteTargeting.allSites,
+					errors: siteTargeting.getErrors('allSites'),
+					fieldClass: 'width-100',
+				}) }}
+			</div>
+
+			{# The picks add up: the sites of the site groups and the languages ticked, and the sites ticked #}
+			<div id="picked-sites" class="flex-fields crfab-fields" data-crfab-if="siteTargeting[allSites]!=1">
+				{% if siteGroupOptions %}
+					{{ forms.checkboxGroupField({
+						label: siteTargeting.getAttributeLabel('siteGroups'),
+						instructions: 'The group is on every site of the site groups ticked, the ones that join them later included.'|t('fab-menu'),
+						id: 'siteGroups',
+						name: 'siteGroups',
+						options: siteGroupOptions,
+						values: siteTargeting.siteGroups,
+						errors: siteTargeting.getErrors('siteGroups'),
+						fieldClass: 'width-100',
+					}) }}
+				{% endif %}
+
+				{% if languageOptions %}
+					{{ forms.checkboxGroupField({
+						label: siteTargeting.getAttributeLabel('languages'),
+						instructions: 'The group is on every site in the languages ticked, the ones added later included.'|t('fab-menu'),
+						id: 'languages',
+						name: 'languages',
+						options: languageOptions,
+						values: siteTargeting.languages,
+						errors: siteTargeting.getErrors('languages'),
+						fieldClass: 'width-100',
+					}) }}
+				{% endif %}
+
+				{{ forms.checkboxGroupField({
+					label: siteTargeting.getAttributeLabel('sites'),
+					instructions: 'And on the sites ticked here, whatever their site group and language.'|t('fab-menu'),
+					id: 'sites',
+					name: 'sites',
+					options: siteOptions,
+					values: siteTargeting.sites,
+					errors: siteTargeting.getErrors('sites'),
+					fieldClass: 'width-100',
+				}) }}
+			</div>
+		{% endnamespace %}
+
+		<hr>
+
+		<div class="flex-fields">
+			{{ forms.selectField({
+				label: group.getAttributeLabel('textTranslationMethod'),
+				instructions: 'How the name, the group label, and the labels and messages of the buttons differ from site to site.'|t('fab-menu'),
+				id: 'textTranslationMethod',
+				name: 'textTranslationMethod',
+				options: translationMethodOptions,
+				value: group.textTranslationMethod,
+				errors: group.getErrors('textTranslationMethod'),
+				fieldClass: 'width-50',
+			}) }}
+
+			{{ forms.selectField({
+				label: group.getAttributeLabel('valueTranslationMethod'),
+				instructions: 'How the phone numbers, addresses, links and usernames of the buttons differ from site to site, e.g. for each site group, for a phone number per country.'|t('fab-menu'),
+				id: 'valueTranslationMethod',
+				name: 'valueTranslationMethod',
+				options: translationMethodOptions,
+				value: group.valueTranslationMethod,
+				errors: group.getErrors('valueTranslationMethod'),
+				fieldClass: 'width-50',
+			}) }}
+		</div>
+	</div>
+{% endif %}
 
 {% js %}
 	new Craft.FabMenu.GroupEditor({

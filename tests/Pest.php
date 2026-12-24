@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Events\RegisterAnimationsEvent;
 use ContentReactor\FabMenu\migrations\Install;
 use ContentReactor\FabMenu\Models\{
-	Group,
+	Button,
 	RequestContext,
 	Settings,
 };
@@ -18,9 +19,25 @@ use ContentReactor\FabMenu\Services\{
 	Visibility,
 };
 use ContentReactor\FabMenu\Tests\TestCase;
+use craft\db\{
+	Query,
+	Table,
+};
 use craft\elements\User;
 use craft\enums\CmsEdition;
-use craft\models\UserGroup;
+use craft\helpers\{
+	Cp,
+	StringHelper,
+};
+use craft\models\{
+	Site,
+	SiteGroup,
+	UserGroup,
+};
+use craft\services\{
+	Sites,
+	UserPermissions,
+};
 use craft\web\{
 	CpScreenResponseBehavior,
 	TemplateResponseBehavior,
@@ -56,6 +73,7 @@ uses(
 				Event::off($class, $event);
 			}
 		}
+
 	})
 	->in('unit', 'controllers');
 
@@ -84,7 +102,11 @@ function useEdition(string $edition): void
  */
 function resetPlugin(): void
 {
-	Craft::$app->getDb()->createCommand()->delete(Install::GROUPS)->execute();
+	// The plugin's tables have their rows deleted along with the elements
+	Craft::$app->getDb()->createCommand()->delete(Table::ELEMENTS, ['type' => Group::class])->execute();
+
+	// Sites another test added went with its transaction
+	forgetSites();
 
 	$plugin = plugin();
 	$plugin->getSettings()->setAttributes((new Settings())->getAttributes(), false);
@@ -125,6 +147,9 @@ function registerFlip(mixed $definition = null, string|int $handle = 'flip'): vo
  */
 function forgetPage(): void
 {
+	// And the site the control panel was asked for, which it keeps for the rest of the request
+	Cp::reset();
+
 	$view = Craft::$app->getView();
 	$view->clear();
 	$view->setRegisteredJsFiles([]);
@@ -136,20 +161,26 @@ function forgetPage(): void
 }
 
 /**
- * A group that isn't saved yet, with a phone button unless the test brings its own buttons.
+ * A group that isn't saved yet, with a phone button unless the test brings its own buttons. Its texts are shared by
+ * language and its values by every site unless the test says otherwise, not each site's own as a new group's are: it's
+ * what most tests of what sites share need.
  *
- * @param array<string, mixed> $config `name`, `enabled` and `siteId`, and `appearance`, `rules` and `buttons` as arrays
+ * @param array<string, mixed> $config `title`, `enabled`, the `siteId` it's made on, its translation methods, and
+ *   `appearance`, `rules`, `siteTargeting` and `buttons` as arrays
  */
 function makeGroup(array $config = []): Group
 {
 	$group = new Group([
-		'name' => $config['name'] ?? 'Contact',
+		'title' => $config['title'] ?? 'Contact',
 		'enabled' => $config['enabled'] ?? true,
-		'siteId' => $config['siteId'] ?? null,
+		'siteId' => $config['siteId'] ?? Craft::$app->getSites()->getPrimarySite()->id,
+		'textTranslationMethod' => $config['textTranslationMethod'] ?? 'language',
+		'valueTranslationMethod' => $config['valueTranslationMethod'] ?? 'none',
 	]);
 
 	$group->getAppearance()->setAttributes($config['appearance'] ?? []);
 	$group->getRules()->setAttributes($config['rules'] ?? []);
+	$group->getSiteTargeting()->setAttributes($config['siteTargeting'] ?? []);
 	$group->setButtons($config['buttons'] ?? [['type' => 'phone', 'value' => '+43 1 234 56 78', 'label' => 'Call us']]);
 
 	return $group;
@@ -169,10 +200,120 @@ function createGroup(array $config = []): Group
 		$group->getErrors(),
 		$group->getAppearance()->getErrors(),
 		$group->getRules()->getErrors(),
+		$group->getSiteTargeting()->getErrors(),
 		array_map(fn($button) => $button->getErrors(), $group->getButtons()),
 	]));
 
-	return plugin()->getGroups()->getGroupById($group->id);
+	return plugin()->getGroups()->getGroupById($group->id, $group->siteId);
+}
+
+/**
+ * A group as it's loaded for a site.
+ */
+function groupOnSite(Group $group, Site|int $site): ?Group
+{
+	return Group::find()->id($group->id)->siteId($site instanceof Site ? $site->id : $site)->status(null)->one();
+}
+
+/**
+ * Adds a site the way Craft would have it, without the project config: for the length of the test, as the rows go
+ * with its transaction, and {@see forgetSites()} has Craft forget it after.
+ */
+function createSite(string $handle, string $language, ?SiteGroup $group = null, ?string $name = null): Site
+{
+	$sites = Craft::$app->getSites();
+	$db = Craft::$app->getDb();
+
+	$db->createCommand()->insert(Table::SITES, [
+		'groupId' => $group?->id ?? $sites->getPrimarySite()->groupId,
+		'primary' => false,
+		'enabled' => true,
+		'name' => $name ?? ucfirst($handle),
+		'handle' => $handle,
+		'language' => $language,
+		'hasUrls' => true,
+		'baseUrl' => '@web/' . $handle,
+		'sortOrder' => count($sites->getAllSites(true)) + 1,
+		'uid' => StringHelper::UUID(),
+	])->execute();
+	$id = (int)$db->getLastInsertID(Table::SITES);
+
+	forgetSites();
+
+	return $sites->getSiteById($id, true);
+}
+
+/**
+ * Adds a site group the way {@see createSite()} adds a site.
+ */
+function createSiteGroup(string $name): SiteGroup
+{
+	$db = Craft::$app->getDb();
+	$db->createCommand()->insert(Table::SITEGROUPS, ['name' => $name, 'uid' => StringHelper::UUID()])->execute();
+	$id = (int)$db->getLastInsertID(Table::SITEGROUPS);
+
+	forgetSites();
+
+	return Craft::$app->getSites()->getGroupById($id);
+}
+
+/**
+ * Four sites in two site groups, with two languages in each: the primary site and Deutschland in the primary site's
+ * group, and the outlet's English and German sites in a group of their own.
+ *
+ * @return array{Site, Site, Site, Site, SiteGroup} The primary site, Deutschland, Outlet, Outlet DE and the outlet's
+ *   site group
+ */
+function outletSites(): array
+{
+	$primary = Craft::$app->getSites()->getPrimarySite();
+	$german = createSite('deutschland', 'de', name: 'Deutschland');
+	$outlet = createSiteGroup('Outlet');
+	$outletEn = createSite('outlet', $primary->language, $outlet, 'Outlet');
+	$outletDe = createSite('outletDe', 'de', $outlet, 'Outlet DE');
+
+	return [$primary, $german, $outletEn, $outletDe, $outlet];
+}
+
+/**
+ * @return int[] The sites a group is stored on, in ID order
+ */
+function storedSiteIds(Group $group, string $table = Table::ELEMENTS_SITES): array
+{
+	$query = match ($table) {
+		Table::ELEMENTS_SITES => (new Query())->from($table)->where(['elementId' => $group->id]),
+		Install::GROUPS_SITES => (new Query())->from($table)->where(['groupId' => $group->id]),
+		default => (new Query())->from($table)->where(['buttonId' => array_map(fn(Button $button) => $button->id, $group->getButtons())]),
+	};
+
+	$ids = array_map('intval', $query->select(['siteId'])->distinct()->column());
+	sort($ids);
+
+	return $ids;
+}
+
+/**
+ * @return int[] The sites' IDs, in order
+ */
+function idsOf(Site ...$sites): array
+{
+	$ids = array_map(fn(Site $site) => (int)$site->id, $sites);
+	sort($ids);
+
+	return $ids;
+}
+
+/**
+ * Has Craft load the sites and site groups from the database again, and work out the permissions there are again,
+ * among them one to edit each site.
+ */
+function forgetSites(): void
+{
+	$sites = Craft::$app->getSites();
+	(new ReflectionProperty(Sites::class, '_groups'))->setValue($sites, null);
+	$sites->refreshSites();
+	Craft::$app->getIsMultiSite(true, true);
+	(new ReflectionProperty(UserPermissions::class, '_allPermissions'))->setValue(Craft::$app->getUserPermissions(), null);
 }
 
 /**
@@ -286,7 +427,7 @@ function groupPost(array $overrides = []): array
 	];
 
 	$post = [
-		'name' => 'Contact',
+		'title' => 'Contact',
 		'enabled' => '1',
 		'siteId' => '',
 		'appearance' => [
@@ -322,7 +463,10 @@ function groupPost(array $overrides = []): array
 			'iconColor' => 'ffffff',
 			'labelBackgroundColor' => '111827',
 			'labelColor' => 'ffffff',
-			'shadow' => '1',
+			'shadow' => 'medium',
+			'shadowColor' => '000000',
+			'outlineWidth' => '0',
+			'outlineColor' => 'ffffff',
 			'zIndex' => '99999',
 		],
 		'rules' => [

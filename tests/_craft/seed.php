@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // Gives the sandbox a few groups to look at, unless it has some already. Run by `ddev setup`.
 
-use ContentReactor\FabMenu\Models\Group;
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Plugin;
 
 define('CRAFT_BASE_PATH', __DIR__);
@@ -35,7 +35,7 @@ if ($groups->getAllGroups() !== []) {
 
 $demos = [
 	[
-		'name' => 'Contact menu',
+		'title' => 'Contact menu',
 		// A heartbeat every four seconds, until the visitor has opened the menu
 		'appearance' => [
 			'triggerLabel' => 'Contact us',
@@ -51,7 +51,7 @@ $demos = [
 		],
 	],
 	[
-		'name' => 'Page tools',
+		'title' => 'Page tools',
 		'appearance' => [
 			'position' => 'bottom-left',
 			'layout' => 'stack',
@@ -71,7 +71,7 @@ $demos = [
 		],
 	],
 	[
-		'name' => 'Campaign bar',
+		'title' => 'Campaign bar',
 		'appearance' => [
 			'position' => 'bottom',
 			'direction' => 'horizontal',
@@ -93,15 +93,18 @@ $demos = [
 ];
 
 foreach ($demos as $demo) {
-	$group = new Group(['name' => $demo['name']]);
+	$group = new Group([
+		'title' => $demo['title'],
+		'siteId' => Craft::$app->getSites()->getPrimarySite()->id,
+	]);
 	$group->getAppearance()->setAttributes($demo['appearance'] ?? []);
 	$group->getRules()->setAttributes($demo['rules'] ?? []);
 	$group->setButtons($demo['buttons']);
 
 	if (!$groups->saveGroup($group)) {
-		fwrite(STDERR, "Couldn't save “{$demo['name']}”: " . json_encode($group->getErrors()) . "\n");
+		fwrite(STDERR, "Couldn't save “{$demo['title']}”: " . json_encode($group->getErrors()) . "\n");
 		exit(1);
 	}
 
-	echo "Added “{$demo['name']}”.\n";
+	echo "Added “{$demo['title']}”.\n";
 }

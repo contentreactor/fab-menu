@@ -3,10 +3,8 @@ declare(strict_types=1);
 
 namespace ContentReactor\FabMenu\Events;
 
-use ContentReactor\FabMenu\Models\{
-	Group,
-	RequestContext,
-};
+use ContentReactor\FabMenu\Elements\Group;
+use ContentReactor\FabMenu\Models\RequestContext;
 use yii\base\Event;
 
 /**

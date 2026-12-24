@@ -1,11 +1,9 @@
 <?php
 declare(strict_types=1);
 
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Events\GroupVisibilityEvent;
-use ContentReactor\FabMenu\Models\{
-	Group,
-	RequestContext,
-};
+use ContentReactor\FabMenu\Models\RequestContext;
 use ContentReactor\FabMenu\Services\Visibility;
 use markhuot\craftpest\factories\User as UserFactory;
 use yii\base\Event;
@@ -33,12 +31,19 @@ test('hides groups with nothing to show', function (array $buttons) {
 ]);
 
 test('shows a group for one site on that site only', function () {
-	$siteId = Craft::$app->getSites()->getPrimarySite()->id;
-	$group = makeGroup(['siteId' => $siteId]);
+	$site = Craft::$app->getSites()->getPrimarySite();
+	$group = makeGroup(['siteTargeting' => ['allSites' => false, 'sites' => [$site->uid]]]);
 
-	expect(visible($group, siteId: $siteId))->toBeTrue()
-		->and(visible($group, siteId: $siteId + 1_000))->toBeFalse()
-		->and(visible(makeGroup(), siteId: $siteId + 1_000))->toBeTrue();
+	expect(visible($group, siteId: $site->id))->toBeTrue()
+		->and(visible($group, siteId: $site->id + 1_000))->toBeFalse()
+		->and(visible(makeGroup(), siteId: $site->id + 1_000))->toBeTrue();
+});
+
+test('hides a group that is switched off for its site', function () {
+	$group = makeGroup();
+	$group->setEnabledForSite(false);
+
+	expect(visible($group))->toBeFalse();
 });
 
 test('tells guests from logged-in visitors', function (string $audience, bool $guest, bool $loggedIn) {
@@ -184,12 +189,12 @@ test('leaves the device, the hours, the delay and the scroll distance to the bro
 });
 
 test('lists the groups a page gets, in order', function () {
-	createGroup(['name' => 'Everywhere']);
-	createGroup(['name' => 'Contact only', 'rules' => ['uriMode' => 'include', 'uris' => 'contact']]);
-	createGroup(['name' => 'Disabled', 'enabled' => false]);
-	createGroup(['name' => 'Members', 'rules' => ['audience' => 'loggedIn']]);
+	createGroup(['title' => 'Everywhere']);
+	createGroup(['title' => 'Contact only', 'rules' => ['uriMode' => 'include', 'uris' => 'contact']]);
+	createGroup(['title' => 'Disabled', 'enabled' => false]);
+	createGroup(['title' => 'Members', 'rules' => ['audience' => 'loggedIn']]);
 
-	$names = fn(array $groups): array => array_map(fn(Group $group) => $group->name, $groups);
+	$names = fn(array $groups): array => array_map(fn(Group $group) => $group->title, $groups);
 	$visibility = plugin()->getVisibility();
 
 	expect($names($visibility->getVisibleGroups(context())))->toBe(['Everywhere'])
@@ -198,7 +203,7 @@ test('lists the groups a page gets, in order', function () {
 });
 
 test('goes by the request being handled when not told otherwise', function () {
-	createGroup(['name' => 'Everywhere']);
+	createGroup(['title' => 'Everywhere']);
 
 	expect(plugin()->getVisibility()->getVisibleGroups())->toHaveCount(1);
 });
@@ -208,12 +213,33 @@ test('lets other plugins have the last word', function () {
 		// Say, a consent tool that hasn't been answered yet, or a campaign that's only for some visitors
 		$event->visible = $event->visible && $event->context->uri !== 'landing';
 
-		if ($event->group->name === 'Always') {
+		if ($event->group->title === 'Always') {
 			$event->visible = true;
 		}
 	});
 
 	expect(visible(makeGroup(), uri: 'landing'))->toBeFalse()
 		->and(visible(makeGroup(), uri: 'contact'))->toBeTrue()
-		->and(visible(makeGroup(['name' => 'Always', 'enabled' => false])))->toBeTrue();
+		->and(visible(makeGroup(['title' => 'Always', 'enabled' => false])))->toBeTrue();
+});
+
+test('shows a context without a site the groups on the current one', function () {
+	[$primary, $german] = outletSites();
+	createGroup(['title' => 'Everywhere']);
+	createGroup(['title' => 'Only German', 'siteId' => $german->id, 'siteTargeting' => ['allSites' => false, 'sites' => [$german->uid]]]);
+
+	$context = new RequestContext(siteId: null, uri: '', loggedIn: false, now: new DateTime());
+	$titles = fn(): array => array_map(fn(Group $group) => $group->title, plugin()->getVisibility()->getVisibleGroups($context));
+	$sites = Craft::$app->getSites();
+
+	try {
+		expect($titles())->toBe(['Everywhere']);
+
+		$sites->setCurrentSite($german);
+		plugin()->getGroups()->reset();
+
+		expect($titles())->toBe(['Everywhere', 'Only German']);
+	} finally {
+		$sites->setCurrentSite($primary);
+	}
 });

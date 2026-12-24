@@ -8,13 +8,13 @@ use craft\db\ActiveRecord;
 use yii\db\ActiveQueryInterface;
 
 /**
+ * What every site shares of a button. What it says and does on each site is in {@see Install::BUTTONS_SITES}.
+ *
  * @property int $id
  * @property int $groupId
  * @property int|null $sortOrder
  * @property bool $enabled
  * @property string $type
- * @property string|null $value
- * @property string|null $label
  * @property string|null $icon
  * @property string|null $settings JSON
  * @property string $dateCreated

@@ -10,6 +10,7 @@ use ContentReactor\FabMenu\Enums\{
 	LabelMode,
 	Layout,
 	Position,
+	Shadow,
 	Shape,
 	Size,
 	Trigger,
@@ -92,13 +93,22 @@ class Appearance extends Model
 	 * where it is a menu. Its skip link goes by the group's own name, and only by this where the group has none.
 	 */
 	public string $triggerLabel = '';
-	public bool $shadow = true;
+
+	/** How much of a shadow the buttons cast, see {@see Shadow} */
+	public string $shadow = 'medium';
+	public string $shadowColor = '#000000';
+
+	/** The width of the line around each button, in pixels. 0 for none. */
+	public int $outlineWidth = 0;
+
+	/** The color of that line. Buttons can have one of their own. */
+	public string $outlineColor = '#ffffff';
 	public int $zIndex = 99_999;
 
 	/**
 	 * @var string[] The attributes that hold a color
 	 */
-	public const COLORS = ['backgroundColor', 'iconColor', 'labelBackgroundColor', 'labelColor'];
+	public const COLORS = ['backgroundColor', 'iconColor', 'labelBackgroundColor', 'labelColor', 'shadowColor', 'outlineColor'];
 
 	/**
 	 * @var string[] What the Attention Animation Designer of the Pro edition adds to an effect. Lite plays its
@@ -126,6 +136,18 @@ class Appearance extends Model
 	];
 
 	/**
+	 * @param array<string, mixed> $config As stored
+	 */
+	public function __construct($config = [])
+	{
+		if (array_key_exists('shadow', $config)) {
+			$config['shadow'] = self::normalizeShadow($config['shadow']);
+		}
+
+		parent::__construct($config);
+	}
+
+	/**
 	 * @param array<string, mixed> $values
 	 * @param bool $safeOnly
 	 */
@@ -136,6 +158,10 @@ class Appearance extends Model
 			if (array_key_exists($color, $values)) {
 				$values[$color] = Color::normalize($values[$color]);
 			}
+		}
+
+		if (array_key_exists('shadow', $values)) {
+			$values['shadow'] = self::normalizeShadow($values['shadow']);
 		}
 
 		parent::setAttributes($values, $safeOnly);
@@ -213,6 +239,11 @@ class Appearance extends Model
 	public function getLabelMode(): LabelMode
 	{
 		return LabelMode::tryFrom($this->labelMode) ?? LabelMode::Hover;
+	}
+
+	public function getShadow(): Shadow
+	{
+		return Shadow::tryFrom($this->shadow) ?? Shadow::Medium;
 	}
 
 	/**
@@ -345,6 +376,20 @@ class Appearance extends Model
 	}
 
 	/**
+	 * @return string The size of a shadow, from what was stored or posted for it. Groups from before there were sizes
+	 *   say `true` or `false` for whether they had the one shadow there was, which is the medium one. Anything else
+	 *   stays as it is, for validation to have its say.
+	 */
+	private static function normalizeShadow(mixed $value): string
+	{
+		return match ($value) {
+			true, 1, '1' => Shadow::Medium->value,
+			false, 0, '0', '', null => Shadow::None->value,
+			default => is_string($value) ? $value : Shadow::Medium->value,
+		};
+	}
+
+	/**
 	 * @return array<string, mixed> What is stored for the group
 	 */
 	public function toStorage(): array
@@ -366,6 +411,8 @@ class Appearance extends Model
 			[['size'], 'in', 'range' => Size::values()],
 			[['shape'], 'in', 'range' => Shape::values()],
 			[['labelMode'], 'in', 'range' => LabelMode::values()],
+			[['shadow'], 'in', 'range' => Shadow::values()],
+			[['outlineWidth'], 'integer', 'min' => 0, 'max' => 10],
 			[['animation'], 'in', 'range' => static fn(): array => Plugin::getInstance()->getAnimations()->getHandles()],
 			[['animationTarget'], 'in', 'range' => AnimationTarget::values()],
 			[['animationStart'], 'in', 'range' => AnimationStart::values()],
@@ -381,7 +428,7 @@ class Appearance extends Model
 			[self::COLORS, ColorValidator::class],
 			[['triggerIcon'], 'validateIcon'],
 			[['triggerLabel'], 'string', 'max' => 100],
-			[['shadow', 'mobileFollowsDesktop'], 'boolean'],
+			[['mobileFollowsDesktop'], 'boolean'],
 		];
 	}
 
@@ -429,7 +476,10 @@ class Appearance extends Model
 			'labelColor' => Craft::t(Plugin::HANDLE, 'Label text color'),
 			'triggerIcon' => Craft::t(Plugin::HANDLE, 'Main button icon'),
 			'triggerLabel' => Craft::t(Plugin::HANDLE, 'Group label'),
-			'shadow' => Craft::t(Plugin::HANDLE, 'Drop shadow'),
+			'shadow' => Craft::t(Plugin::HANDLE, 'Shadow'),
+			'shadowColor' => Craft::t(Plugin::HANDLE, 'Shadow color'),
+			'outlineWidth' => Craft::t(Plugin::HANDLE, 'Outline'),
+			'outlineColor' => Craft::t(Plugin::HANDLE, 'Outline color'),
 			'zIndex' => Craft::t(Plugin::HANDLE, 'Stacking order'),
 		];
 	}

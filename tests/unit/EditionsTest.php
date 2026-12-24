@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-use ContentReactor\FabMenu\migrations\Install;
-use ContentReactor\FabMenu\Models\Group;
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Plugin;
+use craft\db\Table;
 
 /**
  * Puts groups in the database the way a site has them that was on Pro: more of them than Lite adds itself.
@@ -15,7 +15,7 @@ function groupsFromPro(string ...$names): array
 	useEdition(Plugin::EDITION_PRO);
 
 	foreach ($names as $name) {
-		createGroup(['name' => $name]);
+		createGroup(['title' => $name]);
 	}
 
 	useEdition(Plugin::EDITION_LITE);
@@ -48,9 +48,9 @@ test('tells templates which edition it is on', function () {
 });
 
 test('has as many groups as a site needs on Pro', function () {
-	createGroup(['name' => 'One']);
-	createGroup(['name' => 'Two']);
-	createGroup(['name' => 'Three']);
+	createGroup(['title' => 'One']);
+	createGroup(['title' => 'Two']);
+	createGroup(['title' => 'Three']);
 
 	$groups = plugin()->getGroups();
 
@@ -65,7 +65,7 @@ test('has one group on Lite, with as many buttons as it needs', function () {
 
 	expect($groups->canCreateGroup())->toBeTrue();
 
-	$group = createGroup(['name' => 'Contact', 'buttons' => array_fill(0, 12, ['type' => 'phone', 'value' => '+43 1 234 56 78'])]);
+	$group = createGroup(['title' => 'Contact', 'buttons' => array_fill(0, 12, ['type' => 'phone', 'value' => '+43 1 234 56 78'])]);
 
 	expect($groups->canCreateGroup())->toBeFalse()
 		->and($group->getButtons())->toHaveCount(12)
@@ -75,9 +75,9 @@ test('has one group on Lite, with as many buttons as it needs', function () {
 
 test('doesn’t save a second group on Lite, and says why', function () {
 	useEdition(Plugin::EDITION_LITE);
-	createGroup(['name' => 'Contact']);
+	createGroup(['title' => 'Contact']);
 
-	$second = makeGroup(['name' => 'Page tools']);
+	$second = makeGroup(['title' => 'Page tools']);
 
 	expect(plugin()->getGroups()->saveGroup($second))->toBeFalse()
 		->and($second->id)->toBeNull()
@@ -87,27 +87,27 @@ test('doesn’t save a second group on Lite, and says why', function () {
 
 test('still saves changes to its one group on Lite', function () {
 	useEdition(Plugin::EDITION_LITE);
-	$group = createGroup(['name' => 'Contact']);
-	$group->name = 'Contact menu';
+	$group = createGroup(['title' => 'Contact']);
+	$group->title = 'Contact menu';
 
 	expect(plugin()->getGroups()->saveGroup($group))->toBeTrue()
-		->and(plugin()->getGroups()->getGroupById($group->id)->name)->toBe('Contact menu');
+		->and(plugin()->getGroups()->getGroupById($group->id)->title)->toBe('Contact menu');
 });
 
 test('makes room for another group on Lite once its one is deleted', function () {
 	useEdition(Plugin::EDITION_LITE);
 	$groups = plugin()->getGroups();
-	$group = createGroup(['name' => 'Contact']);
+	$group = createGroup(['title' => 'Contact']);
 
 	expect($groups->deleteGroup($group))->toBeTrue()
 		->and($groups->canCreateGroup())->toBeTrue()
-		->and($groups->saveGroup(makeGroup(['name' => 'Page tools'])))->toBeTrue();
+		->and($groups->saveGroup(makeGroup(['title' => 'Page tools'])))->toBeTrue();
 });
 
 test('keeps the groups a site has from Pro, and shows the first of them on Lite', function () {
 	[$first, $second, $third] = groupsFromPro('Contact', 'Page tools', 'Campaign');
 	$groups = plugin()->getGroups();
-	$names = fn(array $list): array => array_map(fn(Group $group) => $group->name, $list);
+	$names = fn(array $list): array => array_map(fn(Group $group) => $group->title, $list);
 
 	expect($names($groups->getAllGroups()))->toBe(['Contact', 'Page tools', 'Campaign'])
 		->and($names($groups->getAvailableGroups()))->toBe(['Contact'])
@@ -127,7 +127,7 @@ test('keeps the groups a site has from Pro, and shows the first of them on Lite'
 test('shows the first group in the list on Lite, whichever it is and whether or not it’s switched on', function () {
 	[$first, $second] = groupsFromPro('Contact', 'Page tools');
 	$groups = plugin()->getGroups();
-	$names = fn(): array => array_map(fn(Group $group) => $group->name, plugin()->getVisibility()->getVisibleGroups(context()));
+	$names = fn(): array => array_map(fn(Group $group) => $group->title, plugin()->getVisibility()->getVisibleGroups(context()));
 
 	// Dragging another group to the top is how a site picks the one it keeps
 	$groups->reorderGroups([$second->id, $first->id]);
@@ -135,7 +135,7 @@ test('shows the first group in the list on Lite, whichever it is and whether or 
 	expect($names())->toBe(['Page tools']);
 
 	// And a first group that is switched off doesn't hand its place to the next
-	Craft::$app->getDb()->createCommand()->update(Install::GROUPS, ['enabled' => false], ['id' => $second->id])->execute();
+	Craft::$app->getDb()->createCommand()->update(Table::ELEMENTS, ['enabled' => false], ['id' => $second->id])->execute();
 	$groups->reset();
 
 	expect($names())->toBe([]);
@@ -144,10 +144,10 @@ test('shows the first group in the list on Lite, whichever it is and whether or 
 test('lets the groups Lite leaves off the site be changed and deleted', function () {
 	[, $second] = groupsFromPro('Contact', 'Page tools');
 	$groups = plugin()->getGroups();
-	$second->name = 'Tools';
+	$second->title = 'Tools';
 
 	expect($groups->saveGroup($second))->toBeTrue()
-		->and($groups->getGroupById($second->id)->name)->toBe('Tools')
+		->and($groups->getGroupById($second->id)->title)->toBe('Tools')
 		->and($groups->deleteGroup($second))->toBeTrue()
 		->and($groups->getAllGroups())->toHaveCount(1);
 });
@@ -174,7 +174,7 @@ test('prints nothing from a template for a group Lite leaves off the site', func
 
 test('previews a group that isn’t stored yet on either edition', function () {
 	useEdition(Plugin::EDITION_LITE);
-	createGroup(['name' => 'Contact']);
+	createGroup(['title' => 'Contact']);
 
 	// Whether it can be stored is another question, which saving it answers
 	expect(plugin()->getGroups()->isAvailable(makeGroup()))->toBeTrue()
@@ -258,7 +258,7 @@ test('keeps the dates and opening hours a group has from Pro, for the day the si
 		->and($rules->hasProRules())->toBeTrue();
 
 	// Saving the group on Lite stores them again
-	$group->name = 'Weekend line';
+	$group->title = 'Weekend line';
 
 	expect($groups->saveGroup($group))->toBeTrue();
 

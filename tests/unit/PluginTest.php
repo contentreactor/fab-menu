@@ -33,7 +33,9 @@ test('creates its tables', function () {
 	$db = Craft::$app->getDb();
 
 	expect($db->tableExists(Install::GROUPS))->toBeTrue()
-		->and($db->tableExists(Install::BUTTONS))->toBeTrue();
+		->and($db->tableExists(Install::GROUPS_SITES))->toBeTrue()
+		->and($db->tableExists(Install::BUTTONS))->toBeTrue()
+		->and($db->tableExists(Install::BUTTONS_SITES))->toBeTrue();
 });
 
 test('is what composer.json says it is', function () {
@@ -93,7 +95,7 @@ test('prints the groups from a template', function () {
 
 test('prints one group from a template, by ID or by UID', function () {
 	$group = createGroup();
-	createGroup(['name' => 'Another']);
+	createGroup(['title' => 'Another']);
 
 	$byId = Craft::$app->getView()->renderString('{{ craft.fabMenu.renderGroup(id) }}', ['id' => $group->id]);
 	$byUid = Craft::$app->getView()->renderString('{{ craft.fabMenu.renderGroup(uid) }}', ['uid' => $group->uid]);

@@ -42,7 +42,8 @@ ddev craft plugin/install fab-menu
 | Every action, layout and position, the looks, the icons and your own icons | ✓ | ✓ |
 | A place of its own on mobile | ✓ | ✓ |
 | Attention animations: a pulse, a bounce and a wiggle, and the effects your own code registers | ✓ | ✓ |
-| Rules for devices, visitors, pages, the delay, the scroll distance and the site | ✓ | ✓ |
+| Rules for devices, visitors, pages, the delay and the scroll distance | ✓ | ✓ |
+| Sites: groups for the site groups, languages and sites you pick, with texts and values for each | ✓ | ✓ |
 | Templating, the JavaScript API and the events that extend the plugin | ✓ | ✓ |
 | Dates: showing a group from one date to another | | ✓ |
 | Opening hours | | ✓ |
@@ -68,8 +69,8 @@ The plugin adds a **FAB Menu** section to the control panel. Create a group ther
 buttons to it, and save: the group shows up on the site, right before `</body>`, without touching a
 template.
 
-A group's screen has three tabs, and a preview in the sidebar, behind the **Preview** bar under the
-group's status. It drops down over the screen without moving anything, and follows along as you
+A group's screen has three tabs, a fourth on multi-site installs, and a preview in the sidebar, behind
+the **Preview** bar under the group's status. It drops down over the screen without moving anything, and follows along as you
 edit until you put it away again. The browser remembers whether you left it showing.
 
 ### Buttons
@@ -96,7 +97,9 @@ more, say a reference tag to an entry that was deleted since, leaves its button 
 rather than showing it broken.
 
 A button wears its action's icon unless you pick another, from the 36 that ship with the plugin or
-from [your own](#icons), and its group's colors unless you give it its own. One without a label says
+from [your own](#icons), and its group's colors and outline color unless you give it its own. It
+shows its label the way the group shows them, or its own way: on hover, always or never. One without
+a label says
 what pressing it does, in the site's language: “Call”, “Send an email”, “Chat on WhatsApp”, “Open
 the link” and so on, or the name of an action that says it already, like “Back to top”. The label
 field shows it while it is blank.
@@ -114,10 +117,14 @@ field shows it while it is blank.
 - **Group label**: what screen readers call the group, and what the main button of a menu says. Blank
   for “Quick actions”, in the site's language. The [skip link](#keyboard-access) goes by the group's
   name instead.
-- **Buttons**: small, medium or large; circles, rounded squares or squares with sharp corners; with
-  or without a shadow
-- **Labels**: shown on hover, always, or never (screen readers get them either way)
-- **Colors**: of the buttons, their icons and their labels
+- **Buttons**: small, medium or large; circles, rounded squares or squares with sharp corners; in a
+  color, with their icons in another
+- **Labels**: shown on hover, always, or never (screen readers always get them), in a color, with
+  their text in another. Each button can show its own label its own way.
+- **Shadow**: none, small, medium or large, in a color of your choice. Browsers from before 2023, which
+  can't mix colors, show it in black.
+- **Outline**: a line around each button, the main button included, from 1 to 10 pixels wide, in a
+  color of your choice. Buttons can have a color of their own.
 - **Attention**: an animation that has the main button of a menu, or the buttons of a stack, move
   every now and then: a pulse, a bounce or a wiggle, for a second out of every three. Nothing moves
   for visitors who asked their device for less motion, while a menu is open, or under the pointer.
@@ -159,11 +166,45 @@ Lite.
   way down, or both. A group that waits for a scroll distance goes away again when the visitor
   scrolls back above it, as a button back to the top should. Turn **Hide again when scrolling back
   up** off for a group that stays once it has appeared.
-- **Site**: on multi-site installs, one site or all of them
 
 Devices, opening hours and timing are checked in the browser, so they keep working on pages served
 from a static cache. Visitors, pages, dates and the site are checked when the page is rendered, and
 are cached along with it.
+
+### Sites
+
+On a multi-site install a group is on every site, or on the ones it picks on its **Sites** tab: the
+sites of the site groups ticked, the sites in the languages ticked, and the sites ticked one by one,
+all of them added up. A site that joins one of those site groups or takes one of those languages
+gets the group, and a site that leaves loses it. A group whose sites are all deleted goes with them.
+One whose picks no site matches any more, say because its sites took another language, stays on the
+sites it was on, shown on none of them, until its picks are fixed. The list of groups says what each
+one picks.
+
+The group's screen has Craft's site menu, to edit the group on each of its sites, and the switch for
+its status on the site it is edited on, next to the one for all of them. Pages show a group where
+both are on.
+
+What a group says can differ from site to site: its name, its group label, and its buttons' labels
+and texts, like an email's subject or a WhatsApp message. So can its buttons' values: the phone
+number, the address, the link. The Sites tab sets how each is shared, the way Craft's own fields
+do:
+
+- **Texts**: the same on every site, for each site group, for each language or for each site (the
+  default)
+- **Values**: the same on every site, for each site group, for each language or for each site (the
+  default)
+
+A group saved on one site brings what it says there to the sites that share it, and leaves the
+others as they are. A new group shares nothing until it's told to: what it says on one site is saved
+there and nowhere else. A site a group is put on starts out with what the group says on a site it
+shares that with, like another one in its language, or else on the site it was saved on. The rest of
+the group is the same everywhere: its buttons and their order, icons and colors, its looks and its
+rules. A button added on one site starts out on the others with what it says there, and a button
+that does something else now starts over on every site.
+
+The fields that differ by site wear Craft's language indicator. A site that is the only one has
+neither the tab nor the indicators.
 
 ### Permissions
 
@@ -177,8 +218,8 @@ plugin makes up for that on every site it is on, without changes to the site's t
 
 - **A skip link for each group**, which shows only while it has the focus and takes the focus
   straight to the group: to the main button of a menu, or to the first button of a stack. It says
-  “Skip to:” and the group's title, the name it has in the control panel, in the site's language. The
-  title goes through the site's own translations, so a site in several languages can translate it in
+  “Skip to:” and the group's title, the name it has in the control panel on that
+  [site](#sites), in the site's language. The title also goes through the site's own translations, in
   `translations/{language}/site.php`. The link finds its place on the page by itself: right after the
   site's own skip links where the page starts with some (in-page links like `#main`, the first things
   the Tab key reaches, side by side or in one list), and at the very start of the page otherwise.
@@ -248,10 +289,10 @@ Nothing is needed in a template by default. To decide where the markup goes your
 A page that prints the groups this way doesn't get them a second time before `</body>`.
 
 ```twig
-{# One group, whatever its rules say, by its ID or UID #}
+{# One group, whatever its rules say, by its UID or ID, with what it says on the current site #}
 {{ craft.fabMenu.renderGroup('2f6c1e0a-7b1d-4c0e-9a55-0c3f5d1e8a42') }}
 
-{# The groups as models: all of them, or the ones shown on this page #}
+{# The groups as elements: all of them, or the ones shown on this page #}
 {% for group in craft.fabMenu.groups %}…{% endfor %}
 {% for group in craft.fabMenu.visibleGroups %}…{% endfor %}
 
@@ -259,7 +300,8 @@ A page that prints the groups this way doesn't get them a second time before `</
 {% if craft.fabMenu.isPro %}…{% endif %}
 ```
 
-On Lite, `render()` and `renderGroup()` print the first group in the list and nothing for the others.
+`renderGroup()` prints nothing for a group that isn't on the current site. On Lite, `render()` and
+`renderGroup()` print the first group in the list and nothing for the others.
 
 ### Your own markup
 
@@ -282,6 +324,9 @@ A group's look is a handful of custom properties on its element, which a stylesh
 	--crfab-fg: #fff;
 	--crfab-label-bg: #111827;
 	--crfab-label-fg: #fff;
+	--crfab-shadow-color: #000;
+	--crfab-outline-width: 2px;
+	--crfab-outline-color: #fff;
 }
 ```
 
@@ -290,6 +335,12 @@ the middle of an edge has no use for one of the two distances: `--crfab-x` at th
 `--crfab-y` on the left and right. Apart from the gap, a group sets these properties inline from what
 was picked on its screen, so an override needs `!important`. For styles that are yours from the
 ground up, turn the `includeCss` setting off.
+
+A group with a shadow has the classes `crfab--shadow` and one for its size, like
+`crfab--shadow-medium`. Each button, the main one included, says when its label shows in a class of
+its own: `crfab-button--label-hover`, `crfab-button--label-always` or `crfab-button--label-never`. The
+group says how it shows its labels as well, in `crfab--labels-hover` and the like, but it's the
+buttons' classes the stylesheet goes by.
 
 A group says where it sits in classes: `crfab--bottom-right` and `crfab--vertical`, for example. One
 with a place of its own on mobile says it twice, as `crfab--d-bottom-right crfab--d-vertical` for
@@ -405,7 +456,9 @@ Event::on(Actions::class, Actions::EVENT_REGISTER_ACTIONS, function(RegisterActi
 ```
 
 Actions can also have options of their own (`optionFields()`), validate what was entered
-(`validate()`) and add attributes to the button (`attributes()`).
+(`validate()`) and add attributes to the button (`attributes()`). Options of the `text` and
+`textarea` types are texts, which differ by [site](#sites) the way the group says its texts do, and
+the others are the same everywhere; `'translatable' => true` or `false` on a field says otherwise.
 [`ActionInterface`](src/Actions/ActionInterface.php) has the details. One that extends `Action` can
 also say what a button without a label says on the site (`defaultLabel()`), where its name doesn't
 say what pressing the button does: “Get directions” rather than “Directions”. Without it, and for an
@@ -542,8 +595,8 @@ Event::on(Visibility::class, Visibility::EVENT_DEFINE_VISIBILITY, function(Group
 ## Localization
 
 The control panel and the texts the plugin puts on the site are in English, German (`de`) and
-Serbian in the Latin script (`sr-Latn`). Labels are whatever editors type, so for a group per
-language, give each group a site.
+Serbian in the Latin script (`sr-Latn`). Labels are whatever editors type, and each site can have its
+own: see [Sites](#sites).
 
 German is read by every German site, whatever its region: `de-AT` and `de-CH` go by `de`. Serbian
 is read by sites whose language is `sr-Latn` itself. Craft falls back from a language with a region

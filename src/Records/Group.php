@@ -8,16 +8,17 @@ use craft\db\ActiveRecord;
 use yii\db\ActiveQueryInterface;
 
 /**
+ * What every site shares of a group. Its ID is the group element's.
+ *
  * @property int $id
- * @property string $name
- * @property bool $enabled
- * @property int|null $siteId
  * @property int|null $sortOrder
  * @property string|null $appearance JSON
  * @property string|null $rules JSON
+ * @property string|null $siteTargeting JSON
+ * @property string $textTranslationMethod
+ * @property string $valueTranslationMethod
  * @property string $dateCreated
  * @property string $dateUpdated
- * @property string $uid
  * @property-read Button[] $buttons
  */
 class Group extends ActiveRecord

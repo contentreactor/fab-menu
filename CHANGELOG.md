@@ -1,5 +1,52 @@
 # Release Notes for FAB Menu
 
+## 1.2.0 - 2026-12-24
+
+### Added
+- Groups for the sites you pick: every site, or the sites of the site groups, the languages and the
+  sites ticked on a group's new **Sites** tab, which multi-site installs have. A site that joins one
+  of those site groups or takes one of those languages gets the group, and a site that leaves loses
+  it.
+- What a group says can differ from site to site: its name, its group label, and its buttons'
+  labels, values and texts like an email's subject. Each group says how its texts are shared and how
+  its buttons' values are, the way Craft's own fields do, and the fields wear Craft's language
+  indicator. A new group's are its own on each site: what it says on one site is saved there and
+  nowhere else, until it's told to share.
+- Craft's site menu on a group's screen, to edit the group on each of its sites, and a status for
+  each site next to the one for all of them.
+- Option fields of actions can say whether they differ by site, with `translatable`. Text and
+  textarea options do unless they say otherwise.
+- A button can show its label its own way, on hover, always or never, rather than the way its group
+  does.
+- An outline around the buttons, in a width and a color, which buttons can have one of their own.
+- A size for the shadow, small, medium or large, and a color for it. Browsers from before 2023, which
+  can't mix colors, show it in black.
+
+### Changed
+- Groups are elements now: `ContentReactor\FabMenu\Elements\Group` takes the place of
+  `ContentReactor\FabMenu\Models\Group`, in the plugin's events too. A group's `name` is its `title`,
+  its `siteId` is the site it was loaded for, and `getSiteTargeting()` has the sites it picks. The
+  methods of the `Groups` service that find groups take a site ID.
+- The update makes the groups elements. Each keeps its UID, so the IDs of the main buttons of menus
+  (`crfab-trigger-<UID>`) stay the same, but gets a new ID: a template that prints a group by its ID
+  needs the new one, or better its UID. A group that was on one site picks that site. Every site a
+  group is on starts out with what it said, and its texts differ by language from then on, while its
+  values stay the same on every site. The update runs only on installs of 1.1 or 1.0.
+- The **Site** setting of a group is gone, for the Sites tab.
+- `renderGroup()` prints a group with what it says on the current site, and nothing for a group that
+  isn't on it.
+- On multi-site installs, editing groups takes permission to edit a site, as it does for entries. A group
+  is edited on one site at a time, which has to be one the user may edit.
+- The Appearance tab puts how the buttons look under four headings: Buttons, Labels, Shadow and
+  Outline. The stacking order moved up, next to the position and the distances.
+- The **Drop shadow** switch is now the **Shadow** setting. Groups that had the shadow on have the
+  medium one, which is the one they had.
+- When a label shows is up to each button now: the stylesheet goes by the
+  `crfab-button--label-<hover|always|never>` class every button has, the main button included, rather
+  than by the group's `crfab--labels-*`. A project's own `group.twig` keeps working as long as it
+  prints the buttons' `attributes`, as the plugin's does.
+- A group is deleted from every site at once.
+
 ## 1.1.0 - 2026-12-18
 
 ### Added

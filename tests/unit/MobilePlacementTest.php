@@ -149,7 +149,7 @@ test('gives the page the rules that tell the screens apart, at the breakpoint fr
 	$view = Craft::$app->getView();
 
 	plugin()->getFrontend()->renderGroup(makeGroup(['appearance' => ownMobilePlace()]));
-	plugin()->getFrontend()->renderGroup(makeGroup(['name' => 'Another', 'appearance' => ownMobilePlace(['mobilePosition' => 'top'])]));
+	plugin()->getFrontend()->renderGroup(makeGroup(['title' => 'Another', 'appearance' => ownMobilePlace(['mobilePosition' => 'top'])]));
 
 	$css = implode('', $view->css);
 
@@ -183,8 +183,8 @@ test('has the rules for both sets of classes in the file it reads them from', fu
 });
 
 test('puts those rules on a page that has such a group, and on no other', function () {
-	createGroup(['name' => 'Tools', 'appearance' => ownMobilePlace(), 'rules' => ['uriMode' => 'include', 'uris' => 'blog/*']]);
-	createGroup(['name' => 'Contact']);
+	createGroup(['title' => 'Tools', 'appearance' => ownMobilePlace(), 'rules' => ['uriMode' => 'include', 'uris' => 'blog/*']]);
+	createGroup(['title' => 'Contact']);
 
 	$blog = $this->get('/blog/post')->assertOk()->content;
 
