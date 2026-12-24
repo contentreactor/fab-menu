@@ -42,6 +42,7 @@ use craft\web\{
 	CpScreenResponseBehavior,
 	TemplateResponseBehavior,
 };
+use markhuot\craftpest\factories\User as UserFactory;
 use markhuot\craftpest\test\RefreshesDatabase;
 use markhuot\craftpest\web\TestableResponse;
 use yii\base\Event;
@@ -387,6 +388,51 @@ function postCpAction(TestCase $test, string $action, array $body = []): Testabl
 		->setBody(['action' => $action, ...$body])
 		->addHeader('Accept', 'application/json')
 		->send();
+}
+
+/**
+ * A user who isn't an admin, with access to the plugin and permission to edit some sites. For Craft's Pro edition, see
+ * {@see onCraftPro()}.
+ */
+function createEditor(Site ...$sites): User
+{
+	$user = UserFactory::factory()->create();
+	Craft::$app->getUserPermissions()->saveUserPermissions($user->id, [
+		'accessCp',
+		Plugin::PERMISSION_ACCESS,
+		...array_map(static fn(Site $site): string => "editSite:$site->uid", $sites),
+	]);
+
+	return $user;
+}
+
+/**
+ * Posts to a control panel action the way {@see postCpAction()} does, as another user than the admin.
+ *
+ * @param array<string, mixed> $body
+ */
+function postCpActionAs(TestCase $test, User $user, string $action, array $body = []): TestableResponse
+{
+	forgetPage();
+	forgetSites();
+
+	return $test->actingAs(fn() => $user)
+		->http('post', '/admin')
+		->withCsrfToken()
+		->setBody(['action' => $action, ...$body])
+		->addHeader('Accept', 'application/json')
+		->send();
+}
+
+/**
+ * Opens a control panel page as another user than the admin.
+ */
+function getCpAs(TestCase $test, User $user, string $uri): TestableResponse
+{
+	forgetPage();
+	forgetSites();
+
+	return $test->actingAs(fn() => $user)->get("/admin/$uri");
 }
 
 /**

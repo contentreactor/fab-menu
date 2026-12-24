@@ -17,6 +17,10 @@ use craft\base\{
 	Element,
 	Field,
 };
+use craft\db\{
+	Query,
+	Table,
+};
 use craft\elements\User;
 use craft\helpers\{
 	ElementHelper,
@@ -243,6 +247,26 @@ class Group extends Element
 	}
 
 	/**
+	 * @return int[] The IDs of the sites the group is stored on, which are still the ones it was on for a group whose
+	 *   picks no site matches any more. None for a group that isn't saved yet.
+	 */
+	public function getSavedSiteIds(): array
+	{
+		if ($this->id === null) {
+			return [];
+		}
+
+		$siteIds = (new Query())
+			->select(['siteId'])
+			->from(Table::ELEMENTS_SITES)
+			->where(['elementId' => $this->id])
+			->column();
+
+		// Craft keeps a deleted site's rows until garbage collection
+		return array_values(array_intersect(Craft::$app->getSites()->getAllSiteIds(true), array_map('intval', $siteIds)));
+	}
+
+	/**
 	 * @return bool Whether the group is shown on the front end of its site: it's enabled, and enabled for the site
 	 */
 	public function isLive(): bool
@@ -296,9 +320,26 @@ class Group extends Element
 		return $user->can(Plugin::PERMISSION_ACCESS);
 	}
 
+	/**
+	 * A group is deleted from all of its sites at once, so it takes permission to edit each of them.
+	 */
 	public function canDelete(User $user): bool
 	{
-		return $user->can(Plugin::PERMISSION_ACCESS);
+		if (!$user->can(Plugin::PERMISSION_ACCESS)) {
+			return false;
+		}
+
+		if (!Craft::$app->getIsMultiSite()) {
+			return true;
+		}
+
+		foreach ($this->getSavedSiteIds() as $siteId) {
+			if (!$user->can('editSite:' . Craft::$app->getSites()->getSiteById($siteId, true)?->uid)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	public function canDuplicate(User $user): bool

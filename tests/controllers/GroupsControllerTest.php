@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use ContentReactor\FabMenu\Elements\Group;
 use ContentReactor\FabMenu\Plugin;
 use craft\enums\CmsEdition;
 use markhuot\craftpest\factories\User as UserFactory;
@@ -1372,4 +1373,149 @@ test('saves a group only on a site the user may edit, the primary one included w
 		$post(['siteId' => (string)$german->id])->assertOk();
 		expect(plugin()->getGroups()->getAllGroups($german->id))->toHaveCount(1);
 	});
+});
+
+test('deletes a group only for a user who may edit every site it’s on', function () {
+	$this->withExceptionHandling();
+
+	[$primary, $german, $outletEn] = outletSites();
+	$theirs = createGroup(['title' => 'Theirs', 'siteId' => $german->id, 'siteTargeting' => ['allSites' => false, 'sites' => [$german->uid]]]);
+	$shared = createGroup(['title' => 'Shared', 'siteTargeting' => ['allSites' => false, 'sites' => [$primary->uid, $german->uid]]]);
+	$elsewhere = createGroup(['title' => 'Elsewhere', 'siteId' => $outletEn->id, 'siteTargeting' => ['allSites' => false, 'sites' => [$outletEn->uid]]]);
+
+	onCraftPro(function () use ($german, $theirs, $shared, $elsewhere) {
+		$user = createEditor($german);
+
+		expect($theirs->canDelete($user))->toBeTrue()
+			->and($shared->canDelete($user))->toBeFalse()
+			->and($elsewhere->canDelete($user))->toBeFalse()
+			->and($elsewhere->canDelete(admin()))->toBeTrue();
+
+		// The list has a delete button only where it would work
+		$html = getCpAs($this, $user, 'fab-menu')->assertOk()->content;
+		preg_match_all('/"id":(\d+),"title":[^}]*"_showDelete":(true|false)/', $html, $rows);
+		expect(array_combine($rows[1], $rows[2]))->toBe([$theirs->id => 'true', $shared->id => 'false', $elsewhere->id => 'false']);
+
+		postCpActionAs($this, $user, 'fab-menu/groups/delete', ['id' => $shared->id])->assertForbidden();
+		postCpActionAs($this, $user, 'fab-menu/groups/delete', ['id' => $elsewhere->id])->assertForbidden();
+		postCpActionAs($this, $user, 'fab-menu/groups/delete', ['id' => $theirs->id])->assertOk();
+
+		expect(array_keys(plugin()->getGroups()->getAllGroups()))->toHaveCount(2);
+	});
+
+	forgetSites();
+	postCpAction($this, 'fab-menu/groups/delete', ['id' => $elsewhere->id])->assertOk();
+});
+
+test('leaves the sites a user may not edit as a group picks them', function () {
+	$this->withExceptionHandling();
+
+	[$primary, $german, $outletEn, $outletDe, $outlet] = outletSites();
+	$group = createGroup(['siteTargeting' => ['allSites' => false, 'siteGroups' => [$outlet->uid], 'sites' => [$primary->uid, $german->uid]]]);
+	$everywhere = createGroup(['title' => 'Everywhere']);
+
+	onCraftPro(function () use ($primary, $german, $outletEn, $outletDe, $outlet, $group, $everywhere) {
+		$user = createEditor($german, $outletDe);
+		$save = fn(Group $group, array $targeting) => postCpActionAs($this, $user, 'fab-menu/groups/save', groupPost([
+			'groupId' => $group->id,
+			'siteId' => (string)$german->id,
+			'siteTargeting' => $targeting,
+		]))->assertOk();
+
+		// Everything they may not change is left as it was: all sites on, a site group and a site unticked, a site ticked
+		$save($group, ['allSites' => '1', 'siteGroups' => '', 'languages' => '', 'sites' => [$german->uid, $outletEn->uid]]);
+		$targeting = groupOnSite($group, $german)->getSiteTargeting();
+
+		expect($targeting->allSites)->toBeFalse()
+			->and($targeting->siteGroups)->toBe([$outlet->uid])
+			->and($targeting->languages)->toBe([])
+			->and($targeting->sites)->toBe([$primary->uid, $german->uid]);
+
+		// Both German sites are theirs, so the language is too
+		$save($group, ['allSites' => '', 'siteGroups' => '', 'languages' => ['de', $primary->language], 'sites' => '']);
+		$targeting = groupOnSite($group, $german)->getSiteTargeting();
+
+		expect($targeting->siteGroups)->toBe([$outlet->uid])
+			->and($targeting->languages)->toBe(['de'])
+			->and($targeting->sites)->toBe([$primary->uid]);
+
+		$save($everywhere, ['allSites' => '', 'siteGroups' => '', 'languages' => '', 'sites' => [$german->uid]]);
+		expect(groupOnSite($everywhere, $german)->getSiteTargeting()->allSites)->toBeTrue();
+	});
+});
+
+test('changes how texts and values are shared only for a user who may edit every site of the group', function () {
+	$this->withExceptionHandling();
+
+	[$primary, $german] = outletSites();
+	$config = ['textTranslationMethod' => 'site', 'valueTranslationMethod' => 'site'];
+	$shared = createGroup([...$config, 'title' => 'Shared']);
+	$theirs = createGroup([...$config, 'title' => 'Theirs', 'siteId' => $german->id, 'siteTargeting' => ['allSites' => false, 'sites' => [$german->uid]]]);
+
+	onCraftPro(function () use ($primary, $german, $shared, $theirs) {
+		$user = createEditor($german);
+
+		foreach ([$shared, $theirs] as $group) {
+			postCpActionAs($this, $user, 'fab-menu/groups/save', groupPost([
+				'groupId' => $group->id,
+				'siteId' => (string)$german->id,
+				'title' => 'Geändert',
+				'textTranslationMethod' => 'none',
+				'valueTranslationMethod' => 'none',
+			]))->assertOk();
+		}
+
+		$saved = groupOnSite($shared, $german);
+
+		expect([$saved->title, $saved->textTranslationMethod, $saved->valueTranslationMethod])->toBe(['Geändert', 'site', 'site'])
+			->and(groupOnSite($shared, $primary)->title)->toBe('Shared')
+			->and(groupOnSite($theirs, $german)->textTranslationMethod)->toBe('none');
+	});
+});
+
+test('starts a new group out on the site it’s made on, for a user who may not edit them all', function () {
+	[$primary, $german] = outletSites();
+
+	onCraftPro(function () use ($german) {
+		$user = createEditor($german);
+
+		postCpActionAs($this, $user, 'fab-menu/groups/save', groupPost([
+			'siteId' => (string)$german->id,
+			'siteTargeting' => ['allSites' => '1', 'siteGroups' => '', 'languages' => '', 'sites' => [$german->uid]],
+		]))->assertOk();
+
+		$group = array_values(plugin()->getGroups()->getAllGroups($german->id))[0];
+
+		expect(storedSiteIds($group))->toBe(idsOf($german));
+	});
+
+	// Craft remembers which sites the user before may edit
+	forgetSites();
+
+	expect(getCp($this, 'fab-menu/groups/new')->assertOk()->content)
+		->toMatch('/<button[^>]*id="siteTargeting-allSites"[^>]*aria-checked="true"/');
+});
+
+test('disables what a user may not change on the Sites tab', function () {
+	[$primary, $german] = outletSites();
+	$group = createGroup(['textTranslationMethod' => 'language']);
+
+	onCraftPro(function () use ($primary, $german, $group) {
+		$html = getCpAs($this, createEditor($german), "fab-menu/groups/$group->id?site=$german->handle")->assertOk()->content;
+		$box = fn(string $uid): string => preg_match('/<input type="checkbox"[^>]*value="' . $uid . '"[^>]*>/', $html, $match) ? $match[0] : '';
+
+		expect($box($primary->uid))->toContain('disabled')
+			->and($box($german->uid))->not->toBe('')->not->toContain('disabled')
+			->and($html)->toMatch('/<select[^>]*name="textTranslationMethod"[^>]*disabled/')
+			// What the script goes by, as disabled fields have no value for it
+			->toContain('<input type="hidden" name="siteTargeting[allSites]" value="1">')
+			->toContain('<input type="hidden" name="textTranslationMethod" value="language">')
+			->toContain('You can only change the sites you have permission to edit.');
+	});
+
+	forgetSites();
+
+	expect(getCp($this, "fab-menu/groups/$group->id")->assertOk()->content)
+		->not->toContain('You can only change the sites you have permission to edit.')
+		->not->toContain('<input type="hidden" name="textTranslationMethod"');
 });

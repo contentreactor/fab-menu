@@ -15,10 +15,7 @@ use ContentReactor\FabMenu\Plugin;
 use ContentReactor\FabMenu\Web\Assets\Cp\CpAsset;
 use Craft;
 use craft\base\Field;
-use craft\db\{
-	Query,
-	Table,
-};
+use craft\elements\User;
 use craft\enums\CmsEdition;
 use craft\helpers\{
 	Cp,
@@ -72,6 +69,8 @@ class GroupsController extends Controller
 		$held = count($groups->getAvailableGroups()) < count($all);
 		$heldReason = Craft::t(Plugin::HANDLE, 'Off the site: FAB Menu Lite shows only the first group in the list.');
 
+		$user = self::requireUser();
+
 		// The table prints its cells as markup, so what goes into them is encoded here
 		$tableData = array_map(static fn(Group $group): array => [
 			'id' => $group->id,
@@ -85,6 +84,8 @@ class GroupsController extends Controller
 			'buttons' => count($group->getButtons()),
 			'position' => Html::encode($group->getAppearance()->getPosition()->label()),
 			'sites' => Html::encode($group->getSiteTargeting()->describe()),
+			// Whether the table has a delete button for the group
+			'_showDelete' => $group->canDelete($user),
 		], $all);
 
 		$this->view->registerAssetBundle(CpAsset::class);
@@ -122,15 +123,7 @@ class GroupsController extends Controller
 				// A group that isn't on the site asked for is edited on one it's on: that it's stored on, as a group whose
 				// picks no site matches any more is still on the sites it was on
 				if ($group->siteId !== $site->id) {
-					$on = (new Query())
-						->select(['siteId'])
-						->from(Table::ELEMENTS_SITES)
-						->where(['elementId' => $group->id])
-						->column();
-					$siteIds = array_values(array_filter(
-						Craft::$app->getSites()->getEditableSiteIds(),
-						static fn(int $siteId): bool => in_array($siteId, array_map('intval', $on), true),
-					));
+					$siteIds = array_values(array_intersect(Craft::$app->getSites()->getEditableSiteIds(), $group->getSavedSiteIds()));
 
 					if ($siteIds === []) {
 						throw new ForbiddenHttpException('User not authorized to edit this group on any of its sites.');
@@ -145,7 +138,7 @@ class GroupsController extends Controller
 					throw new ForbiddenHttpException(Plugin::liteMessage());
 				}
 
-				$group = new Group(['siteId' => $site->id]);
+				$group = self::newGroup($site);
 			}
 		}
 
@@ -164,6 +157,7 @@ class GroupsController extends Controller
 			'isNew' => $isNew,
 			'isMultiSite' => $isMultiSite,
 			'site' => $site,
+			'canShare' => self::canEditAllSites($group),
 			// What the fields that differ by site say about it
 			'translation' => self::translation($group->textTranslationMethod, $group->valueTranslationMethod),
 			'isPro' => $plugin->isPro(),
@@ -278,8 +272,13 @@ class GroupsController extends Controller
 		$this->requirePostRequest();
 
 		$id = (int)($this->request->getBodyParam('id') ?? $this->request->getRequiredBodyParam('groupId'));
+		$groups = Plugin::getInstance()->getGroups();
 
-		if (!Plugin::getInstance()->getGroups()->deleteGroupById($id)) {
+		if ($groups->getGroupById($id)?->canDelete(self::requireUser()) === false) {
+			throw new ForbiddenHttpException('User not authorized to edit this group on all of its sites.');
+		}
+
+		if (!$groups->deleteGroupById($id)) {
 			return $this->asFailure(Craft::t(Plugin::HANDLE, 'Couldn’t delete the group.'));
 		}
 
@@ -403,7 +402,7 @@ class GroupsController extends Controller
 				throw new BadRequestHttpException('Invalid group ID: ' . $groupId);
 			}
 		} else {
-			$group = new Group(['siteId' => $site->id]);
+			$group = self::newGroup($site);
 		}
 
 		$group->title = trim((string)$this->request->getBodyParam('title', $group->title));
@@ -419,13 +418,18 @@ class GroupsController extends Controller
 		$siteTargeting = $this->request->getBodyParam('siteTargeting');
 
 		if (is_array($siteTargeting)) {
+			$before = clone $group->getSiteTargeting();
 			$group->getSiteTargeting()->setAttributes($siteTargeting);
+			$group->getSiteTargeting()->keepUneditable($before, Craft::$app->getSites()->getEditableSiteIds());
 		}
+
+		// Sharing more brings what this site says to the others, so it's only for users who may edit them all
+		$canShare = self::canEditAllSites($group);
 
 		foreach (['textTranslationMethod', 'valueTranslationMethod'] as $name) {
 			$method = $this->request->getBodyParam($name);
 
-			if (is_string($method)) {
+			if ($canShare && is_string($method)) {
 				$group->$name = $method;
 			}
 		}
@@ -553,26 +557,62 @@ class GroupsController extends Controller
 	}
 
 	/**
+	 * @return Group A group that isn't saved yet: on every site, or on the one it's made on for a user who may not edit
+	 *   them all
+	 */
+	private static function newGroup(Site $site): Group
+	{
+		$group = new Group(['siteId' => $site->id]);
+
+		if (!SiteTargeting::isEditable('allSites', true, Craft::$app->getSites()->getEditableSiteIds())) {
+			$group->getSiteTargeting()->setAttributes(['allSites' => false, 'sites' => [$site->uid]]);
+		}
+
+		return $group;
+	}
+
+	/**
+	 * @return bool Whether the user may edit every site the group is stored on
+	 */
+	private static function canEditAllSites(Group $group): bool
+	{
+		return array_diff($group->getSavedSiteIds(), Craft::$app->getSites()->getEditableSiteIds()) === [];
+	}
+
+	private static function requireUser(): User
+	{
+		return Craft::$app->getUser()->getIdentity() ?? throw new ForbiddenHttpException('User not logged in.');
+	}
+
+	/**
 	 * @return array<string, mixed> The site groups, languages and sites a group can be on, as checkbox options, and the
-	 *   translation methods. A list with a single entry is left out: what it would pick, the sites pick as well.
+	 *   translation methods. A list with a single entry is left out: what it would pick, the sites pick as well. The
+	 *   options that stand for a site the user may not edit are disabled.
 	 */
 	private static function siteOptions(): array
 	{
 		$sites = Craft::$app->getSites();
 		$languages = SiteTargeting::languageOptions();
+		$editable = $sites->getEditableSiteIds();
+		$option = static fn(string $list, string $label, string $value): array => [
+			'label' => $label,
+			'value' => $value,
+			'disabled' => !SiteTargeting::isEditable($list, [$value], $editable),
+		];
 
 		return [
+			'canPickAllSites' => SiteTargeting::isEditable('allSites', true, $editable),
 			'siteGroupOptions' => count($sites->getAllGroups()) > 1 ? array_map(
-				static fn(SiteGroup $group): array => ['label' => Craft::t('site', $group->getName()), 'value' => $group->uid],
+				static fn(SiteGroup $group): array => $option('siteGroups', Craft::t('site', $group->getName()), (string)$group->uid),
 				$sites->getAllGroups(),
 			) : [],
 			'languageOptions' => count($languages) > 1 ? array_map(
-				static fn(string $language, string $name): array => ['label' => $name, 'value' => $language],
+				static fn(string $language, string $name): array => $option('languages', $name, $language),
 				array_keys($languages),
 				$languages,
 			) : [],
 			'siteOptions' => array_map(
-				static fn(Site $site): array => ['label' => $site->getUiLabel(), 'value' => $site->uid],
+				static fn(Site $site): array => $option('sites', $site->getUiLabel(), (string)$site->uid),
 				$sites->getAllSites(true),
 			),
 			'translationMethodOptions' => array_map(

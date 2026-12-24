@@ -1,5 +1,18 @@
 # Release Notes for FAB Menu
 
+## 1.2.1 - 2026-12-24
+
+### Changed
+- A new group made by a user who can't edit every site starts out on the site it's made on, rather than
+  on all sites.
+
+### Fixed
+- Users who can edit only some of the sites could delete groups from the others. Deleting a group now
+  takes permission to edit every site it's on.
+- They could also put groups on sites they can't edit, take them off, and change how a group's texts and
+  values are shared, which could overwrite what it says on those sites. The Sites tab now leaves them
+  only what they have permission for.
+
 ## 1.2.0 - 2026-12-24
 
 ### Added

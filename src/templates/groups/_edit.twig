@@ -13,6 +13,8 @@
 	@var siteGroupOptions array The site groups a group can be on, as checkbox options with their UIDs, on multi-site installs
 	@var languageOptions array The languages a group can be on, as checkbox options, on multi-site installs
 	@var siteOptions array The sites a group can be on, as checkbox options with their UIDs, on multi-site installs
+	@var canPickAllSites bool Whether the user may edit every site, on multi-site installs
+	@var canShare bool Whether the user may edit every site the group is on, and so change how its sites share it
 	@var translationMethodOptions array How the texts and values can differ by site, on multi-site installs
 #}
 {% import '_includes/forms' as forms %}
@@ -738,6 +740,12 @@
 
 {% if isMultiSite %}
 	<div id="sites" class="hidden">
+		{# Disabled fields aren't posted, and the fields of a new button go by these #}
+		{% if not canShare %}
+			{{ hiddenInput('textTranslationMethod', group.textTranslationMethod) }}
+			{{ hiddenInput('valueTranslationMethod', group.valueTranslationMethod) }}
+		{% endif %}
+
 		{% namespace 'siteTargeting' %}
 			<div class="flex-fields">
 				{{ forms.lightswitchField({
@@ -746,9 +754,15 @@
 					id: 'allSites',
 					name: 'allSites',
 					on: siteTargeting.allSites,
+					disabled: not canPickAllSites,
+					tip: canPickAllSites ? null : 'You can only change the sites you have permission to edit.'|t('fab-menu'),
 					errors: siteTargeting.getErrors('allSites'),
 					fieldClass: 'width-100',
 				}) }}
+				{# A disabled switch isn't posted, and the fields under it go by what would be #}
+				{% if not canPickAllSites %}
+					{{ hiddenInput('allSites', siteTargeting.allSites ? '1' : '') }}
+				{% endif %}
 			</div>
 
 			{# The picks add up: the sites of the site groups and the languages ticked, and the sites ticked #}
@@ -802,6 +816,8 @@
 				name: 'textTranslationMethod',
 				options: translationMethodOptions,
 				value: group.textTranslationMethod,
+				disabled: not canShare,
+				tip: canShare ? null : 'Changing this takes permission to edit every site the group is on.'|t('fab-menu'),
 				errors: group.getErrors('textTranslationMethod'),
 				fieldClass: 'width-50',
 			}) }}
@@ -813,6 +829,8 @@
 				name: 'valueTranslationMethod',
 				options: translationMethodOptions,
 				value: group.valueTranslationMethod,
+				disabled: not canShare,
+				tip: canShare ? null : 'Changing this takes permission to edit every site the group is on.'|t('fab-menu'),
 				errors: group.getErrors('valueTranslationMethod'),
 				fieldClass: 'width-50',
 			}) }}

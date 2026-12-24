@@ -208,8 +208,20 @@ neither the tab nor the indicators.
 
 ### Permissions
 
-Users who aren't admins need the **Access FAB Menu** permission to see the section, and can
-do everything in it once they have it. The plugin's settings are for admins, as always.
+Users who aren't admins need the **Access FAB Menu** permission to see the section, and can do
+everything in it once they have it, on the sites they have permission to edit. The plugin's settings
+are for admins, as always.
+
+On a multi-site install, a user who may edit only some of the sites:
+
+- edits groups on those sites, and starts new ones on them
+- deletes a group only if they may edit every site it's on
+- ticks and unticks a site group, a language or a site only if they may edit all the sites it stands
+  for
+- changes how a group's texts and values are shared only if they may edit every site it's on
+
+What all sites share is still theirs to change on a group they can edit: its buttons, its looks, its
+rules and its **Enabled** switch. So is the order of the groups, which is one for all sites.
 
 ### Keyboard access
 

@@ -72,6 +72,45 @@ class SiteTargeting extends Model
 	}
 
 	/**
+	 * Goes back to what the group picked before, wherever a change reaches a site the user may not edit: a site group,
+	 * a language or a site is theirs to tick or untick only if they may edit all the sites it stands for, and so is the
+	 * switch for all sites.
+	 *
+	 * @param self $before What the group picked before
+	 * @param int[] $editableSiteIds The IDs of the sites the user may edit
+	 */
+	public function keepUneditable(self $before, array $editableSiteIds): void
+	{
+		if (!self::isEditable('allSites', true, $editableSiteIds)) {
+			$this->allSites = $before->allSites;
+		}
+
+		foreach (['siteGroups', 'languages', 'sites'] as $list) {
+			$isEditable = static fn(string $pick): bool => self::isEditable($list, [$pick], $editableSiteIds);
+
+			$this->$list = array_values(array_unique([
+				...array_filter($before->$list, static fn(string $pick): bool => !$isEditable($pick)),
+				...array_filter($this->$list, $isEditable),
+			]));
+		}
+	}
+
+	/**
+	 * @param string $attribute The attribute a pick is in, e.g. `languages`
+	 * @param string[]|bool $value The pick, as the attribute has it
+	 * @param int[] $editableSiteIds The IDs of the sites the user may edit
+	 * @return bool Whether the user may edit all the sites a pick stands for. One that stands for none any more is
+	 *   theirs to clean up.
+	 */
+	public static function isEditable(string $attribute, array|bool $value, array $editableSiteIds): bool
+	{
+		$pick = new self(['allSites' => false]);
+		$pick->$attribute = $value;
+
+		return array_diff($pick->getSiteIds(), $editableSiteIds) === [];
+	}
+
+	/**
 	 * @return string What the picks are, for a list: “All sites”, or the names of the site groups, languages and sites
 	 *   picked, in that order
 	 */
